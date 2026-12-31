@@ -1,8 +1,8 @@
 #ifndef C_XYZ_H
 #define C_XYZ_H
 
-#include "math.h" // IWYU pragma: keep
-#include "dolphin/mtx/vec.h"
+#include <cmath> // IWYU pragma: keep
+#include "dolphin/mtx.h"
 
 struct cXy {
     f32 x;
@@ -46,29 +46,37 @@ struct cXyz : Vec {
         y = vec.y;
         z = vec.z;
     }
+    // void operator=(const cXyz&);
     cXyz operator+(const Vec&) const;
     cXyz operator-(const Vec&) const;
     cXyz operator*(f32) const;
     cXyz operator*(const Vec&) const;
     cXyz operator/(f32) const;
-    // void operator=(const cXyz&);
 
-    void operator+=(f32 f) {
-        x += f;
-        y += f;
-        z += f;
+    cXyz* operator*=(f32 scale) {
+        VECScale(this, this, scale);
+        return this;
     }
-    void operator-=(f32 f) {
-        x -= f;
-        y -= f;
-        z -= f;
+    cXyz* operator/=(f32 scale) {
+        VECScale(this, this, 1.0f / std::sqrtf(scale));
+        return this;
     }
-    void operator-=(const Vec& other) { VECSubtract(this, &other, this); }
+
     cXyz* operator+=(const Vec& other) {
         VECAdd(this, &other, this);
         return this;
     }
-    void operator*=(f32 scale) { VECScale(this, this, scale); }
+    cXyz* operator-=(const Vec& other) {
+        VECSubtract(this, &other, this);
+        return this;
+    }
+    cXyz* operator*=(const Vec& other) {
+        x *= other.x;
+        y *= other.y;
+        z *= other.z;
+        return this;
+    }
+
     cXyz getCrossProduct(const Vec&) const;
     cXyz outprod(const Vec&) const;
     cXyz norm() const;
@@ -80,8 +88,6 @@ struct cXyz : Vec {
     bool operator==(const Vec&) const;
     bool operator!=(const Vec&) const;
     bool isZero() const;
-    s16 atan2sX_Z() const;
-    s16 atan2sY_XZ() const;
 
     void set(f32 pX, f32 pY, f32 pZ) {
         x = pX;
@@ -122,10 +128,7 @@ struct cXyz : Vec {
     f32 inprod(const Vec& other) const { return getDotProduct(other); }
     f32 inprodXZ(const Vec& other) const { return x * other.x + z * other.z; }
 
-    // TODO
-    // void operator*=(const Vec&) {}
-    // void operator/=(f32) {}
-    // void operator=(const cXyz&) {}
+    // debug-only inline?
     // void print(const char*) {}
 };
 

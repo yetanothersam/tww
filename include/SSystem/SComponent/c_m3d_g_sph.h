@@ -13,7 +13,6 @@ struct cM3dGSphS {
 };  // Size: 0x10
 
 class cM3dGSph {
-private:
 public:
     /* 0x00 */ cXyz mCenter;
     /* 0x0C */ f32 mRadius;
@@ -24,18 +23,29 @@ public:
 #if VERSION == VERSION_DEMO
     void SetC(const cXyz& p) { mCenter = p; }
     void SetR(f32 r) { mRadius = r; }
+    void SetC(f32 x, f32 y, f32 z) { mCenter.x = x; mCenter.y = y; mCenter.z = z; }
 #else
     void SetC(const cXyz& p);
     void SetR(f32 r);
+    void SetC(f32 x, f32 y, f32 z) { SetC(cXyz(x, y, z)); }
 #endif
-    void SetC(f32 x, f32 y, f32 z) { mCenter.x = x; mCenter.y = y; mCenter.z = z; }
     void Set(const cM3dGSphS & src) {
+#if VERSION == VERSION_DEMO
+        mCenter = src.mCenter;
+        mRadius = src.mRadius;
+#else
         SetC(src.mCenter);
         SetR(src.mRadius);
+#endif
     }
     void Set(const cXyz& srcCenter, f32 srcRadius) {
+#if VERSION == VERSION_DEMO
+        mCenter = srcCenter;
+        mRadius = srcRadius;
+#else
         SetC(srcCenter);
         SetR(srcRadius);
+#endif
     }
     bool Cross(const cM3dGCps* cps, cXyz* dst) const {
         return cM3d_Cross_CpsSph(*cps, *this, dst);

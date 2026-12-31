@@ -3,6 +3,7 @@
 // Translation Unit: m_Do_MemCard.cpp
 //
 
+#include "m_Do/machine.h" // IWYU pragma: keep
 #include "m_Do/m_Do_MemCard.h"
 #include "m_Do/m_Do_MemCardRWmng.h"
 #include "m_Do/m_Do_Reset.h"
@@ -11,9 +12,11 @@
 #include "global.h"
 #include "string.h"
 
-u8 MemCardStack[0x1000] ALIGN_DECL(32);
+static void* mDoMemCd_main(void*);
+
+ALIGN_DECL(32, u8 MemCardStack[0x1000]);
 OSThread MemCardThread;
-u8 MemCardWorkArea0[0xa000] ALIGN_DECL(32);
+ALIGN_DECL(32, u8 MemCardWorkArea0[0xa000]);
 
 mDoMemCd_Ctrl_c g_mDoMemCd_control;
 
@@ -27,14 +30,14 @@ void mDoMemCd_Ctrl_c::ThdInit() {
     mPictDataPtr = NULL;
     mPictDataWritePtr = NULL;
     mCopyToPos = 0;
-    field_0x165A = 2;
+    mProbeStat = 2;
     field_0x1660 = CARD_NO_COMMAND;
     mCommand = CARD_NO_COMMAND;
     mCardSlot = 0;
     OSInitMutex(&mMutex);
     OSInitCond(&mCond);
     OSPriority priority = OSGetThreadPriority(OSGetCurrentThread());
-    OSCreateThread(&MemCardThread, (void*)mDoMemCd_main, NULL, &MemCardStack[ARRAY_SIZE(MemCardStack)], ARRAY_SIZE(MemCardStack), priority + 1, 1);
+    OSCreateThread(&MemCardThread, mDoMemCd_main, NULL, &MemCardStack[ARRAY_SIZE(MemCardStack)], ARRAY_SIZE(MemCardStack), priority + 1, 1);
     OSResumeThread(&MemCardThread);
 }
 
@@ -85,7 +88,7 @@ void mDoMemCd_Ctrl_c::update() {
     if (mDoRst::isReset()) {
         OSLockMutex(&mMutex);
         mCommand = CARD_DETACH;
-        field_0x165A = 3;
+        mProbeStat = 3;
         OSUnlockMutex(&mMutex);
         OSSignalCond(&mCond);
     } else
@@ -94,13 +97,13 @@ void mDoMemCd_Ctrl_c::update() {
         if (getStatus(0) != 14) {
             if (CARDProbe(0) && getStatus(0) == 0) {
                 OSLockMutex(&mMutex);
-                field_0x165A = 0;
+                mProbeStat = 0;
                 mCommand = CARD_ATTACH;
                 OSUnlockMutex(&mMutex);
                 OSSignalCond(&mCond);
             } else if (!CARDProbe(0) && getStatus(0) != 0) {
                 OSLockMutex(&mMutex);
-                field_0x165A = 1;
+                mProbeStat = 1;
                 mCommand = CARD_DETACH;
                 OSUnlockMutex(&mMutex);
                 OSSignalCond(&mCond);
@@ -113,7 +116,7 @@ void mDoMemCd_Ctrl_c::update() {
 void mDoMemCd_Ctrl_c::restore() {
     CARDFileInfo cardInfo;
     s32 ret = CARDOpen(mCardSlot, "gczelda", &cardInfo);
-    if (ret == CARD_ERROR_READY) {
+    if (ret == CARD_RESULT_READY) {
         if (!mDoMemCdRWm_Restore(&cardInfo, mData, sizeof(mData))) {
             field_0x1660 = 3;
         } else {
@@ -131,9 +134,9 @@ void mDoMemCd_Ctrl_c::store() {
     s32 ret;
     if (field_0x1660 == 2) {
         ret = CARDCreate(mCardSlot, "gczelda", 0x18000, &cardInfo);
-        if (ret == CARD_ERROR_READY)
+        if (ret == CARD_RESULT_READY)
             field_0x1660 = 1;
-        else if (ret == CARD_ERROR_EXIST)
+        else if (ret == CARD_RESULT_EXIST)
             field_0x1660 = 1;
         else
             setCardState(ret);
@@ -141,9 +144,9 @@ void mDoMemCd_Ctrl_c::store() {
 
     if (field_0x1660 == 1) {
         ret = CARDOpen(mCardSlot, "gczelda", &cardInfo);
-        if (ret == CARD_ERROR_READY) {
+        if (ret == CARD_RESULT_READY) {
             ret = mDoMemCdRWm_Store(&cardInfo, mData, sizeof(mData));
-            if (ret != CARD_ERROR_READY)
+            if (ret != CARD_RESULT_READY)
                 setCardState(ret);
             else
                 field_0x1660 = 4;
@@ -227,7 +230,7 @@ void mDoMemCd_Ctrl_c::restore2() {
     }
     CARDFileInfo cardInfo;
     s32 ret = CARDOpen(mCardSlot, "gczelda", &cardInfo);
-    if (ret == CARD_ERROR_READY) {
+    if (ret == CARD_RESULT_READY) {
         if (!mDoMemCdRWm_Restore2(&cardInfo)) {
             field_0x1660 = 3;
         } else {
@@ -292,7 +295,7 @@ u32 mDoMemCd_Ctrl_c::getStatus(u32) {
 /* 80019480-800194CC       .text format__15mDoMemCd_Ctrl_cFv */
 void mDoMemCd_Ctrl_c::format() {
     s32 ret = CARDFormat(mCardSlot);
-    if (ret == CARD_ERROR_READY) {
+    if (ret == CARD_RESULT_READY) {
         field_0x1660 = 5;
     } else {
         setCardState(ret);
@@ -318,7 +321,7 @@ s32 mDoMemCd_Ctrl_c::FormatSync() {
 void mDoMemCd_Ctrl_c::attach() {
     s32 mem_size, sector_size;
     s32 ret = CARDProbeEx(mCardSlot, &mem_size, &sector_size);
-    if (ret == CARD_ERROR_WRONGDEVICE) {
+    if (ret == CARD_RESULT_WRONGDEVICE) {
         field_0x1660 = 10;
     } else if (sector_size != 0x2000) {
         field_0x1660 = 11;
@@ -349,22 +352,22 @@ s32 mDoMemCd_Ctrl_c::mount() {
     s32 ret = CARDMount(mCardSlot, MemCardWorkArea0, NULL);
 
     switch (ret) {
-    case CARD_ERROR_IOERROR:
-    case CARD_ERROR_FATAL_ERROR:
+    case CARD_RESULT_IOERROR:
+    case CARD_RESULT_FATAL_ERROR:
         field_0x1660 = 12;
         return 0;
-    case CARD_ERROR_NOCARD:
+    case CARD_RESULT_NOCARD:
         field_0x1660 = 0;
         return 0;
-    case CARD_ERROR_BROKEN:
-    case CARD_ERROR_READY: {
+    case CARD_RESULT_BROKEN:
+    case CARD_RESULT_READY: {
         ret = CARDCheck(mCardSlot);
-        if (ret == CARD_ERROR_READY)
+        if (ret == CARD_RESULT_READY)
             return 1;
         field_0x1660 = 7;
         return 0;
     } break;
-    case CARD_ERROR_ENCODING:
+    case CARD_RESULT_ENCODING:
         field_0x1660 = 6;
         return 0;
     default:
@@ -377,7 +380,7 @@ s32 mDoMemCd_Ctrl_c::loadfile() {
     CARDFileInfo cardInfo;
     s32 ret;
     ret = CARDOpen(mCardSlot, "gczelda", &cardInfo);
-    if (ret == CARD_ERROR_READY) {
+    if (ret == CARD_RESULT_READY) {
         CARDClose(&cardInfo);
         return TRUE;
     } else {
@@ -391,7 +394,7 @@ s32 mDoMemCd_Ctrl_c::checkspace() {
     s32 ret;
     s32 block_size, block_count;
     ret = CARDFreeBlocks(mCardSlot, &block_size, &block_count);
-    if (ret != CARD_ERROR_READY) {
+    if (ret != CARD_RESULT_READY) {
         setCardState(ret);
         return 3;
     } else {
@@ -404,26 +407,26 @@ s32 mDoMemCd_Ctrl_c::checkspace() {
 /* 80019818-800198C4       .text setCardState__15mDoMemCd_Ctrl_cFl */
 void mDoMemCd_Ctrl_c::setCardState(s32 state) {
     switch (state) {
-    case CARD_ERROR_FATAL_ERROR:
-    case CARD_ERROR_IOERROR:
+    case CARD_RESULT_FATAL_ERROR:
+    case CARD_RESULT_IOERROR:
         field_0x1660 = 12;
         break;
-    case CARD_ERROR_NOCARD:
+    case CARD_RESULT_NOCARD:
         field_0x1660 = 0;
         break;
-    case CARD_ERROR_BROKEN:
-    case CARD_ERROR_READY: {
+    case CARD_RESULT_BROKEN:
+    case CARD_RESULT_READY: {
         s32 ret = CARDCheck(mCardSlot);
-        if (ret == CARD_ERROR_READY)
+        if (ret == CARD_RESULT_READY)
             break;
         field_0x1660 = 7;
         break;
     } break;
-    case CARD_ERROR_ENCODING:
+    case CARD_RESULT_ENCODING:
         field_0x1660 = 6;
         break;
 #if VERSION == VERSION_PAL
-    case CARD_ERROR_NOFILE:
+    case CARD_RESULT_NOFILE:
         field_0x1660 = 2;
         break;
 #endif
@@ -431,7 +434,7 @@ void mDoMemCd_Ctrl_c::setCardState(s32 state) {
 }
 
 /* 800198C4-80019918       .text mDoMemCd_main__FPv */
-int mDoMemCd_main(void*) {
+void* mDoMemCd_main(void*) {
 #if VERSION > VERSION_DEMO
     { JKRThread thread(OSGetCurrentThread(), 0); }
 
@@ -440,5 +443,6 @@ int mDoMemCd_main(void*) {
 #endif
 
     g_mDoMemCd_control.main();
-    return 0;
+
+    return NULL;
 }

@@ -12,15 +12,64 @@
 #include "d/d_cc_d.h"
 #include "d/d_com_inf_game.h"
 #include "d/d_lib.h"
-#include "d/d_priority.h"
-#include "d/d_procname.h"
 #include "d/d_s_play.h"
 #include "d/d_snap.h"
-#include "d/res/res_always.h"
-#include "d/res/res_ikadah.h"
-#include "d/res/res_link.h"
+#include "res/Object/Always.h"
+#include "res/Object/IkadaH.h"
+#include "res/Object/Link.h"
 #include "f_op/f_op_actor_mng.h"
 #include "f_op/f_op_kankyo_mng.h"
+
+class daObj_Ikada_HIO_c : public mDoHIO_entry_c {
+public:
+    daObj_Ikada_HIO_c();
+    virtual ~daObj_Ikada_HIO_c() {}
+
+    void genMessage(JORMContext* ctx) { UNUSED(ctx); }
+
+public:
+    /* 0x04 */ u8 mbDebugDraw;
+    /* 0x05 */ u8 m05;
+    /* 0x06 */ u8 m06;
+    /* 0x07 */ u8 mbNoRotAnim;
+    /* 0x08 */ u8 m08;
+    /* 0x09 */ u8 m09[0x0C - 0x09];
+    /* 0x0C */ cXyz mFlagOffset;
+    /* 0x18 */ f32 mFlagScale;
+    /* 0x1C */ s16 m1C;
+    /* 0x1E */ s16 m1E;
+    /* 0x20 */ f32 m20;
+    /* 0x24 */ s16 m24;
+    /* 0x26 */ u8 m26[0x28 - 0x26];
+    /* 0x28 */ f32 m28;
+    /* 0x2C */ f32 mShipOffsY_Attention;
+    /* 0x30 */ f32 mShipOffsY_Eye;
+    /* 0x34 */ f32 mTerryWaveOffsZ;
+    /* 0x38 */ f32 mTerryWaveOffsY;
+    /* 0x3C */ f32 mTerryTrackOffsZ;
+    /* 0x40 */ f32 mSvWaveOffsX;
+    /* 0x44 */ f32 mSvTrackOffsX;
+    /* 0x48 */ f32 mSvOffsX[4];
+    /* 0x58 */ f32 mTrackIndTransY;
+    /* 0x5C */ f32 mTrackIndScaleY;
+    /* 0x60 */ f32 mSplashScaleMax;
+    /* 0x64 */ f32 mSplashMaxScaleTimer;
+    /* 0x68 */ f32 mWaveVelFade;
+    /* 0x6C */ f32 mTrackVel;
+    /* 0x70 */ f32 mWaveVelSpeed;
+    /* 0x74 */ f32 mWaveVelOffs;
+    /* 0x78 */ f32 mWaveMaxVelocity;
+    /* 0x7C */ cXyz mWaveCollapsePos0;
+    /* 0x88 */ cXyz mWaveCollapsePos1;
+    /* 0x94 */ s16 m94;
+    /* 0x96 */ s16 mPlayerStopDistance;
+    /* 0x98 */ s16 m98;
+    /* 0x9A */ s16 m9A;
+    /* 0x9C */ f32 m9C;
+    /* 0xA0 */ f32 mVelocityTargetTerry1;
+    /* 0xA4 */ f32 mVelocityTargetTerry3;
+    /* 0xA8 */ f32 mA8;
+}; // size = 0xAC
 
 cXyz daObj_Ikada_c::m_rope_base_vec(0.0f, -10.0f, 0.0f);
 cXyz daObj_Ikada_c::m_crane_offset(200.0f, -340.0f, 0.0f);
@@ -96,12 +145,12 @@ daObj_Ikada_HIO_c::daObj_Ikada_HIO_c() {
     mWaveVelSpeed = 2.0f;
     mWaveMaxVelocity = 15.0f;
     mWaveVelOffs = 0.0f;
-    mWaveCollapsePos[0].x = -80.0f;
-    mWaveCollapsePos[0].y = -50.0f;
-    mWaveCollapsePos[0].z = -150.0f;
-    mWaveCollapsePos[1].x = -40.0f;
-    mWaveCollapsePos[1].y = -100.0f;
-    mWaveCollapsePos[1].z = -350.0f;
+    mWaveCollapsePos0.x = -80.0f;
+    mWaveCollapsePos0.y = -50.0f;
+    mWaveCollapsePos0.z = -150.0f;
+    mWaveCollapsePos1.x = -40.0f;
+    mWaveCollapsePos1.y = -100.0f;
+    mWaveCollapsePos1.z = -350.0f;
     m94 = 3000;
     mPlayerStopDistance = 6000;
     m98 = 1000;
@@ -113,9 +162,9 @@ daObj_Ikada_HIO_c::daObj_Ikada_HIO_c() {
 }
 
 /* 000002D8-00000324       .text nodeControl_CB__FP7J3DNodei */
-static BOOL nodeControl_CB(J3DNode* node, int arg1) {
+static BOOL nodeControl_CB(J3DNode* node, int calcTiming) {
     J3DJoint* joint = (J3DJoint*)node;
-    if (arg1 == 0) {
+    if (calcTiming == J3DNodeCBCalcTiming_In) {
         daObj_Ikada_c* i_this = (daObj_Ikada_c*)j3dSys.getModel()->getUserArea();
         if (i_this != NULL) {
             i_this->_nodeControl(joint, j3dSys.getModel());
@@ -127,18 +176,18 @@ static BOOL nodeControl_CB(J3DNode* node, int arg1) {
 /* 00000324-00000458       .text _nodeControl__13daObj_Ikada_cFP7J3DNodeP8J3DModel */
 void daObj_Ikada_c::_nodeControl(J3DNode* node, J3DModel* model) {
     J3DJoint* joint = (J3DJoint*)node;
-    s32 uVar1 = joint->getJntNo();
-    mDoMtx_stack_c::copy(model->getAnmMtx(uVar1));
-    mDoMtx_stack_c::ZXYrotM(mJointRot[uVar1].x, mJointRot[uVar1].y, mJointRot[uVar1].z);
-    if (uVar1 == 1) {
+    s32 jntNo = joint->getJntNo();
+    mDoMtx_stack_c::copy(model->getAnmMtx(jntNo));
+    mDoMtx_stack_c::ZXYrotM(mJointRot[jntNo]);
+    if (jntNo == VSVSP_JNT_SV_CREAN_e) {
         mDoMtx_stack_c::XrotM(m115A + m115E * (REG12_S(5) + 5) * cM_ssin(m115C));
     }
     MTXCopy(mDoMtx_stack_c::get(), J3DSys::mCurrentMtx);
-    model->setAnmMtx(uVar1, mDoMtx_stack_c::get());
+    model->setAnmMtx(jntNo, mDoMtx_stack_c::get());
 }
 
 /* 00000458-00000494       .text pathMove_CB__FP4cXyzP4cXyzP4cXyzPv */
-BOOL pathMove_CB(cXyz* arg1, cXyz* arg2, cXyz* arg3, void* v_this) {
+static BOOL pathMove_CB(cXyz* arg1, cXyz* arg2, cXyz* arg3, void* v_this) {
     return ((daObj_Ikada_c*)v_this)->_pathMove(arg1, arg2, arg3);
 }
 
@@ -173,7 +222,7 @@ BOOL daObj_Ikada_c::_pathMove(cXyz* arg1, cXyz* arg2, cXyz* arg3) {
 
     if ((*arg1 - mCurPathP1).absXZ() < speed * (REG12_F(2) + 1.0f) || (*arg1 - mCurPathP1).absXZ() == 0.0f) {
         if (mbCraneMode != 0) {
-            modeProc(PROC_00_e, 5);
+            modeProc(PROC_INIT_e, 5);
         }
         return TRUE;
     }
@@ -181,7 +230,7 @@ BOOL daObj_Ikada_c::_pathMove(cXyz* arg1, cXyz* arg2, cXyz* arg3) {
 }
 
 /* 000007A0-000007C8       .text ride_CB__FP4dBgWP10fopAc_ac_cP10fopAc_ac_c */
-void ride_CB(dBgW*, fopAc_ac_c* ac1, fopAc_ac_c* ac2) {
+static void ride_CB(dBgW*, fopAc_ac_c* ac1, fopAc_ac_c* ac2) {
     ((daObj_Ikada_c*)ac1)->_ride(ac2);
 }
 
@@ -192,16 +241,16 @@ void daObj_Ikada_c::_ride(fopAc_ac_c* actor) {
             mbIsLinkRiding = true;
         }
 
-        if (fopAcM_GetName(actor) == PROC_BOMB) {
+        if (fopAcM_GetName(actor) == fpcNm_BOMB_e) {
             daBomb_c* bomb = (daBomb_c*)actor;
 
             if (bomb->getBombRestTime() <= 1) {
                 cXyz sp24 = actor->current.pos;
-                dComIfGp_particle_set(dPa_name::ID_COMMON_0010, &sp24);
+                dComIfGp_particle_set(dPa_name::ID_AK_JN_CRITICALHITFLASH, &sp24);
 
                 daPy_py_c* player = daPy_getPlayerActorClass();
                 cXyz sp18(2.0f, 2.0f, 2.0f);
-                dComIfGp_particle_set(dPa_name::ID_COMMON_BIG_HIT, &sp24, &player->shape_angle, &sp18);
+                dComIfGp_particle_set(dPa_name::ID_AK_JN_CRITICALHIT, &sp24, &player->shape_angle, &sp18);
                 fopAcM_seStart(this, JA_SE_LK_LAST_HIT, 0);
 
                 if (mBombSmokeEasterEgg.getEmitter() == NULL) {
@@ -210,13 +259,13 @@ void daObj_Ikada_c::_ride(fopAc_ac_c* actor) {
                     mBombSmokeRot.y += mBombSmokeAngle;
                     mBombSmokePos = current.pos;
                     dComIfGp_particle_setShipTail(
-                        dPa_name::ID_COMMON_03E1, &mBombSmokePos, &mBombSmokeRot, &scale, 0xff, &mBombSmokeEasterEgg, fopAcM_GetRoomNo(this)
+                        dPa_name::ID_IT_JN_MJTAIHOU_SMOKE01, &mBombSmokePos, &mBombSmokeRot, &scale, 0xff, &mBombSmokeEasterEgg, fopAcM_GetRoomNo(this)
                     );
                     m04A8 = 230;
                 }
 
                 mLinkRideRockAmpl = 300;
-                modeProc(PROC_00_e, 12);
+                modeProc(PROC_INIT_e, 12);
             }
         }
     }
@@ -238,27 +287,27 @@ void daObj_Ikada_c::setCollision() {
 
 /* 00000AA4-00000DFC       .text checkTgHit__13daObj_Ikada_cFv */
 bool daObj_Ikada_c::checkTgHit() {
-    cCcD_Obj* sp64;
-    cXyz sp58;
-    cXyz sp4C;
-    cXyz sp40;
     daPy_py_c* player = daPy_getPlayerActorClass();
 
     if (player->checkHammerQuake()) {
-        sp58 = player->getSwordTopPos();
+        cXyz sp58 = player->getSwordTopPos();
         f32 abs = (sp58 - current.pos).absXZ();
         if (abs < 1000.0f && mbIsLinkRiding) {
             mLinkRideRockAmpl = 200;
-            modeProc(PROC_00_e, 11);
+            modeProc(PROC_INIT_e, 11);
             return true;
         }
     }
 
     mStts.Move();
+
+    cXyz sp4C;
+    cXyz sp40;
+    CcAtInfo atInfo;
     if (cLib_calcTimer(&m12E4) == 0) {
         cCcD_Obj* pcVar3 = mSph.GetTgHitObj();
         sp4C = *mSph.GetTgHitPosP();
-        sp64 = mSph.GetTgHitObj();
+        atInfo.mpObj = mSph.GetTgHitObj();
         if (pcVar3 == NULL) {
             return false;
         }
@@ -270,10 +319,10 @@ bool daObj_Ikada_c::checkTgHit() {
 
         if (ret) {
             m12E4 = 5;
-            dComIfGp_particle_set(dPa_name::ID_COMMON_0010, &sp4C);
+            dComIfGp_particle_set(dPa_name::ID_AK_JN_CRITICALHITFLASH, &sp4C);
             daPy_py_c* player = daPy_getPlayerActorClass();
             sp40.set(2.0f, 2.0f, 2.0f);
-            dComIfGp_particle_set(dPa_name::ID_COMMON_BIG_HIT, &sp4C, &player->shape_angle, &sp40);
+            dComIfGp_particle_set(dPa_name::ID_AK_JN_CRITICALHIT, &sp4C, &player->shape_angle, &sp40);
             fopAcM_seStart(this, JA_SE_LK_LAST_HIT, 0);
 
             if (mBombSmokeEasterEgg.getEmitter() == NULL) {
@@ -282,12 +331,12 @@ bool daObj_Ikada_c::checkTgHit() {
                 mBombSmokeRot.y += mBombSmokeAngle;
                 mBombSmokePos = current.pos;
                 dComIfGp_particle_setShipTail(
-                    dPa_name::ID_COMMON_03E1, &mBombSmokePos, &mBombSmokeRot, &scale, 0xff, &mBombSmokeEasterEgg, fopAcM_GetRoomNo(this)
+                    dPa_name::ID_IT_JN_MJTAIHOU_SMOKE01, &mBombSmokePos, &mBombSmokeRot, &scale, 0xff, &mBombSmokeEasterEgg, fopAcM_GetRoomNo(this)
                 );
                 m04A8 = 230;
             }
             mLinkRideRockAmpl = 300;
-            modeProc(PROC_00_e, 0xc);
+            modeProc(PROC_INIT_e, 0xc);
             return true;
         }
     }
@@ -306,17 +355,17 @@ void daObj_Ikada_c::pathMove() {
 
 /* 00000F04-00000FBC       .text HandleRight__13daObj_Ikada_cFv */
 void daObj_Ikada_c::HandleRight() {
-    m1154 += l_HIO.m20;
-    if (m1154 >= mBckAnm.getEndFrame()) {
-        m1154 = mBckAnm.getStartFrame();
+    mFrame += l_HIO.m20;
+    if (mFrame >= mBckAnm.getEndFrame()) {
+        mFrame = mBckAnm.getStartFrame();
     }
 }
 
 /* 00000FBC-00001074       .text HandleLeft__13daObj_Ikada_cFv */
 void daObj_Ikada_c::HandleLeft() {
-    m1154 -= l_HIO.m20;
-    if (m1154 <= mBckAnm.getStartFrame()) {
-        m1154 = mBckAnm.getEndFrame();
+    mFrame -= l_HIO.m20;
+    if (mFrame <= mBckAnm.getStartFrame()) {
+        mFrame = mBckAnm.getEndFrame();
     }
 }
 
@@ -326,31 +375,30 @@ void daObj_Ikada_c::createWave() {
     static JGeometry::TVec3<f32> wave_r_direction(-0.5f, 1.0f, -0.3f);
 
     if (mWaveLCallback.getEmitter() == NULL) {
-        dComIfGp_particle_set(dPa_name::ID_COMMON_0037, &mWavePos, &mWaveRot, NULL, 0xff, &mWaveLCallback);
+        dComIfGp_particle_set(dPa_name::ID_AK_JN_SHIPWAVE00, &mWavePos, &mWaveRot, NULL, 0xff, &mWaveLCallback);
         if (mWaveLCallback.getEmitter() != NULL) {
             mWaveLCallback.getEmitter()->setDirection(wave_l_direction);
         }
     }
 
     if (mWaveRCallback.getEmitter() == NULL) {
-        dComIfGp_particle_set(dPa_name::ID_COMMON_0037, &mWavePos, &mWaveRot, NULL, 0xff, &mWaveRCallback);
+        dComIfGp_particle_set(dPa_name::ID_AK_JN_SHIPWAVE00, &mWavePos, &mWaveRot, NULL, 0xff, &mWaveRCallback);
         if (mWaveRCallback.getEmitter() != NULL) {
             mWaveRCallback.getEmitter()->setDirection(wave_r_direction);
         }
     }
 
     if (mSplashCallBack.getEmitter() == NULL) {
-        dComIfGp_particle_set(dPa_name::ID_COMMON_0035, &mWavePos, &mWaveRot, NULL, 0xff, &mSplashCallBack);
+        dComIfGp_particle_set(dPa_name::ID_AK_JN_SHIPSPLASH00, &mWavePos, &mWaveRot, NULL, 0xff, &mSplashCallBack);
     }
 
     if (mTrackCallBack.getEmitter() == NULL) {
-        dComIfGp_particle_setShipTail(dPa_name::ID_COMMON_0036, &mTrackPos, &shape_angle, NULL, 0x0, &mTrackCallBack);
+        dComIfGp_particle_setShipTail(dPa_name::ID_AK_JN_SHIPTAIL00, &mTrackPos, &shape_angle, NULL, 0x0, &mTrackCallBack);
 
         JPABaseEmitter* emitter = mTrackCallBack.getEmitter();
         if (emitter != NULL) {
-            JGeometry::TVec3<f32> scale = (Vec){1.0f, 1.0f, 1.0f};
-            emitter->setGlobalDynamicsScale(scale);
-            emitter->setGlobalParticleScale(scale);
+            JGeometry::TVec3<f32> scale = COMPOUND_LITERAL(Vec){1.0f, 1.0f, 1.0f};
+            emitter->setGlobalScale(scale);
         }
     }
 }
@@ -392,14 +440,14 @@ void daObj_Ikada_c::setWave() {
     mWaveRCallback.setPitch(l_HIO.mWaveVelOffs + 1.0f);
     mWaveLCallback.setPitch(1.0f - l_HIO.mWaveVelOffs);
 
-    cXyz sp2C = l_HIO.mWaveCollapsePos[0];
-    cXyz sp20 = l_HIO.mWaveCollapsePos[1];
-    cXyz sp14 = l_HIO.mWaveCollapsePos[0];
-    cXyz sp08 = l_HIO.mWaveCollapsePos[1];
+    cXyz sp2C = l_HIO.mWaveCollapsePos0;
+    cXyz sp20 = l_HIO.mWaveCollapsePos1;
+    cXyz sp14 = sp2C;
+    cXyz sp08 = sp20;
 
     mWaveRCallback.setAnchor(&sp2C, &sp20);
-    sp14.x = (f32)(f64)sp14.x * -1.0f;
-    sp08.x = (f32)(f64)sp08.x * -1.0f;
+    sp14.x *= -1.0f;
+    sp08.x *= -1.0f;
     mWaveLCallback.setAnchor(&sp14, &sp08);
 
     mWaveRCallback.setMaxDisSpeed(l_HIO.mWaveVelSpeed);
@@ -445,6 +493,7 @@ void daObj_Ikada_c::incRopeCnt(int arg1, int arg2) {
 void daObj_Ikada_c::setRopePos() {
     static cXyz ripple_scale(0.6f, 0.6f, 0.6f);
 
+    int i;
     cXyz spBC;
     cXyz spB0;
     cXyz spA4;
@@ -463,8 +512,8 @@ void daObj_Ikada_c::setRopePos() {
 
     spBC = *pcVar6;
 
-    mDoMtx_stack_c::copy(mpModel->getAnmMtx(1));
-    mDoMtx_stack_c::transM(m_crane_offset.x, m_crane_offset.y, m_crane_offset.z);
+    mDoMtx_stack_c::copy(mpModel->getAnmMtx(VSVSP_JNT_SV_CREAN_e));
+    mDoMtx_stack_c::transM(m_crane_offset);
     mDoMtx_stack_c::multVecZero(pcVar6);
 
     if (mCurMode == 1) {
@@ -475,7 +524,7 @@ void daObj_Ikada_c::setRopePos() {
 
         pcVar6--;
         pcVar7--;
-        for (s32 i = m07D8 - 2; i >= 0; i--, pcVar6--, pcVar7--) {
+        for (i = m07D8 - 2; i >= 0; i--, pcVar6--, pcVar7--) {
             *pcVar6 = pcVar6[1] + spB0;
             *pcVar7 = cXyz::Zero;
         }
@@ -483,7 +532,7 @@ void daObj_Ikada_c::setRopePos() {
         pcVar6--;
         pcVar7--;
 
-        for (s32 i = m07D8 - 2; i >= 0; i--, pcVar6--, pcVar7--) {
+        for (i = m07D8 - 2; i >= 0; i--, pcVar6--, pcVar7--) {
             spBC = *pcVar6;
             if (pcVar6->y < dLib_getWaterY(*pcVar6, mObjAcch)) {
                 *pcVar7 *= 0.6f;
@@ -513,8 +562,8 @@ void daObj_Ikada_c::setRopePos() {
         iVar3 = 0;
         iVar4 = 0;
     } else {
-        mDoMtx_stack_c::copy(mpModel->getAnmMtx(1));
-        mDoMtx_stack_c::transM(m_crane_offset.x, m_crane_offset.y, m_crane_offset.z);
+        mDoMtx_stack_c::copy(mpModel->getAnmMtx(VSVSP_JNT_SV_CREAN_e));
+        mDoMtx_stack_c::transM(m_crane_offset);
         cMtx_copy(mDoMtx_stack_c::get(), ropeEndMtx);
         spA4.set(pcVar7->x - ropeEndMtx[0][3], pcVar7->y - ropeEndMtx[1][3], pcVar7->z - ropeEndMtx[2][3]);
         iVar3 = 0;
@@ -531,7 +580,7 @@ void daObj_Ikada_c::setRopePos() {
 
     mDoMtx_stack_c::ZXYrotM(cM_atan2s(sp98.z, sp98.y) + iVar3, shape_angle.y, cM_atan2s(-sp98.x, std::sqrtf(sp98.y * sp98.y + sp98.z * sp98.z)) + iVar4);
     mDoMtx_stack_c::XrotM(-0x4000);
-    mDoMtx_stack_c::multVecZero(&m0474);
+    mDoMtx_stack_c::multVecZero(&mCranePos);
 
     mpRopeEnd->setBaseTRMtx(mDoMtx_stack_c::get());
     f32 fVar9 = pcVar7->y;
@@ -541,7 +590,7 @@ void daObj_Ikada_c::setRopePos() {
 
     if (fVar1 > pcVar7->y) {
         cXyz* ptr = pcVar7;
-        for (s32 i = m07D8; i > 0; i--, pcVar7++) {
+        for (i = m07D8; i > 0; i--, pcVar7++) {
             if (pcVar7->y <= fVar1) {
                 ptr = pcVar7;
             }
@@ -552,7 +601,7 @@ void daObj_Ikada_c::setRopePos() {
         m0444.z = ptr->z;
 
         if (mRippleCallBack.getEmitter() == NULL) {
-            dComIfGp_particle_setShipTail(dPa_name::ID_COMMON_0033, &m0444, NULL, &ripple_scale, 0xff, &mRippleCallBack);
+            dComIfGp_particle_setShipTail(dPa_name::ID_AK_JN_HAMON00, &m0444, NULL, &ripple_scale, 0xff, &mRippleCallBack);
             if (mRippleCallBack.getEmitter() != NULL) {
                 mRippleCallBack.setRate(0.0f);
                 if (m0440 == 0) {
@@ -632,7 +681,7 @@ void daObj_Ikada_c::setMtx() {
 
         mDoMtx_stack_c::copy(mpModel->getBaseTRMtx());
         mDoMtx_stack_c::multVec(&sp24, &mFirePos);
-        mDoMtx_stack_c::transM(sp24.x, sp24.y, sp24.z);
+        mDoMtx_stack_c::transM(sp24);
         mDoMtx_stack_c::YrotM(mLightRotY);
         mDoMtx_stack_c::XrotM(mLightRotX);
         mDoMtx_stack_c::scaleM(mLightPower, mLightPower, mLightPower);
@@ -708,10 +757,10 @@ void daObj_Ikada_c::modeProc(daObj_Ikada_c::Proc_e proc, int mode) {
         {&daObj_Ikada_c::modeStopBombTerryInit, &daObj_Ikada_c::modeStopBombTerry, "STOP_BOMB"},
     };
 
-    if (proc == PROC_00_e) {
+    if (proc == PROC_INIT_e) {
         mCurMode = mode;
         (this->*mode_tbl[mCurMode].init)();
-    } else if (proc == PROC_01_e) {
+    } else if (proc == PROC_EXEC_e) {
         (this->*mode_tbl[mCurMode].exec)();
     }
 }
@@ -1072,14 +1121,14 @@ void daObj_Ikada_c::epProc() {
             fire_scale.x = REG12_F(10) + 0.5f;
             fire_scale.y = fire_scale.x;
             fire_scale.z = fire_scale.x;
-            dComIfGp_particle_set(dPa_name::ID_COMMON_01EA, &mFirePos, NULL, &fire_scale, 0xff, &mFireParticle);
+            dComIfGp_particle_set(dPa_name::ID_AK_JN_TORCH, &mFirePos, NULL, &fire_scale, 0xff, &mFireParticle);
         }
 
         if (mFireParticle.getEmitter() != NULL) {
             cXyz sp18 = mFirePos;
             sp18.y += 20.0f;
 
-            dComIfGp_particle_setSimple(dPa_name::ID_COMMON_4004, &sp18);
+            dComIfGp_particle_setSimple(dPa_name::ID_AK_JP_O_KAGEROU00, &sp18);
 
             if (cLib_calcTimer(&mEpTimer0) == 0) {
                 mEpTimer0 = (s16)(REG0_F(3) + cM_rndF(REG0_F(2) + 5.0f));
@@ -1111,10 +1160,9 @@ bool daObj_Ikada_c::_execute() {
         mBombSmokeRot = shape_angle;
         mBombSmokeRot.y += mBombSmokeAngle;
 
-        JGeometry::TVec3<f32> scale = (Vec){3.0f, 3.0f, 3.0f};
+        JGeometry::TVec3<f32> scale = COMPOUND_LITERAL(Vec){3.0f, 3.0f, 3.0f};
         JPABaseEmitter* emitter = mBombSmokeEasterEgg.getEmitter();
-        emitter->setGlobalDynamicsScale(scale);
-        emitter->setGlobalParticleScale(scale);
+        emitter->setGlobalScale(scale);
 
         mBombSmokePos = current.pos;
         mBombSmokePos.y = l_HIO.m28;
@@ -1138,7 +1186,7 @@ bool daObj_Ikada_c::_execute() {
     }
 
     if (mType == 4) {
-        mBckAnm.setFrame(m1154);
+        mBckAnm.setFrame(mFrame);
         if (REG12_S(0) != 0) {
             mJointRot[REG12_S(0)].x = REG12_S(1);
             mJointRot[REG12_S(0)].y = REG12_S(2);
@@ -1146,7 +1194,7 @@ bool daObj_Ikada_c::_execute() {
         }
     }
 
-    modeProc(PROC_01_e, 13);
+    modeProc(PROC_EXEC_e, 13);
 
     current.pos.y = fVar8 + dLib_getWaterY(current.pos, mObjAcch);
     setMtx();
@@ -1154,11 +1202,11 @@ bool daObj_Ikada_c::_execute() {
 
     if (isWave()) {
         f32 s = scale.x;
-        s32 uVar5 = fopAcM_checkCullingBox(mpModel->getBaseTRMtx(), s * -1000.0f, s * -50.0f, s * -1000.0f, s * 1000.0f, s * 1000.0f, s * 1000.0f);
-        if (speedF <= 2.0f || uVar5 & 0xFF || fopAcM_searchPlayerDistanceXZ(this) > 18000.0f) {
-            mWaveRCallback.remove();
-            mWaveLCallback.remove();
-            mSplashCallBack.remove();
+        bool uVar5 = fopAcM_checkCullingBox(mpModel->getBaseTRMtx(), s * -1000.0f, s * -50.0f, s * -1000.0f, s * 1000.0f, s * 1000.0f, s * 1000.0f);
+        if (speedF <= 2.0f || uVar5 || fopAcM_searchPlayerDistanceXZ(this) > 18000.0f) {
+            mWaveRCallback.end();
+            mWaveLCallback.end();
+            mSplashCallBack.end();
             mTrackCallBack.stop();
         } else {
             setWave();
@@ -1203,22 +1251,25 @@ bool daObj_Ikada_c::_execute() {
     return false;
 }
 
-const u32 unused_5617[] = {
-    0xFFFF0080,
-    0xFF80,
-    0xFF80,
-    0xFF000080,
-    0xFF000080,
-    0xFF80,
-    0xFF000080,
-    0xFF000080,
-    0xFF000080,
-};
-
 /* 00003CA0-00003CD4       .text debugDraw__13daObj_Ikada_cFv */
 void daObj_Ikada_c::debugDraw() {
     cXyz sp08 = current.pos;
     sp08.y += 20.0f;
+    // Unused colors, needed for the .rodata section to match.
+    GXColor unused_5617 = {0xFF, 0xFF, 0x00, 0x80};
+    GXColor unused_5621 = {0x00, 0x00, 0xFF, 0x80};
+    GXColor unused_5623 = {0x00, 0x00, 0xFF, 0x80};
+    GXColor unused_5625 = {0xFF, 0x00, 0x00, 0x80};
+    GXColor unused_5629 = {0xFF, 0x00, 0x00, 0x80};
+    GXColor unused_5631 = {0x00, 0x00, 0xFF, 0x80};
+    GXColor unused_5636 = {0xFF, 0x00, 0x00, 0x80};
+    GXColor unused_5640 = {0xFF, 0x00, 0x00, 0x80};
+    GXColor unused_5646 = {0xFF, 0x00, 0x00, 0x80};
+    // dDbVw_drawSphereOpa__FR4cXyzfRC8_GXColorUc
+    // dDbVw_drawCircleOpa__FR4cXyzfRC8_GXColorUcUc
+    if (isWave()) {
+        // ?
+    }
 }
 
 /* 00003CD4-00003EE0       .text _draw__13daObj_Ikada_cFv */
@@ -1246,7 +1297,7 @@ bool daObj_Ikada_c::_draw() {
         J3DModelData* modelData = mpModel->getModelData();
         mBckAnm.entry(modelData);
         mDoExt_modelUpdateDL(mpModel);
-        mpModel->getModelData()->getJointNodePointer(0)->setMtxCalc(NULL);
+        mBckAnm.remove(mpModel->getModelData());
     } else {
         mDoExt_modelUpdateDL(mpModel);
     }
@@ -1265,7 +1316,7 @@ bool daObj_Ikada_c::_draw() {
     }
 
     if (isCrane()) {
-        dSnap_RegistFig(DSNAP_TYPE_UNK83, this, 1.0f, 1.0f, 1.0f);
+        dSnap_RegistFig(DSNAP_TYPE_SALVAGE_CORP, this, 1.0f, 1.0f, 1.0f);
     }
 
     return true;
@@ -1273,18 +1324,18 @@ bool daObj_Ikada_c::_draw() {
 
 /* 00003EE0-00003F34       .text getArg__13daObj_Ikada_cFv */
 void daObj_Ikada_c::getArg() {
-    u32 uVar2 = fopAcM_GetParam(this);
-    u32 sVar1 = home.angle.x;
+    u32 param = fopAcM_GetParam(this);
+    u32 prmX = home.angle.x;
 
-    mType = uVar2 & 0xF;
+    mType = fopAcM_GetParamBit(param, 0, 4);
     if (mType != 4) {
-        m0294 = (uVar2 >> 4) & 0x3F;
-        m0298 = (uVar2 >> 10) & 0xFF;
-        m02A0 = (uVar2 >> 18) & 0xFF;
-        m029C = (sVar1 >> 0) & 0xFF;
-        mPathId = (sVar1 >> 8) & 0xFF;
+        m0294 = fopAcM_GetParamBit(param, 4, 6);
+        m0298 = fopAcM_GetParamBit(param, 10, 8);
+        m02A0 = fopAcM_GetParamBit(param, 18, 8);
+        m029C = fopAcM_GetParamBit(prmX, 0, 8);
+        mPathId = fopAcM_GetParamBit(prmX, 8, 8);
     } else {
-        mPathId = (uVar2 >> 0x10) & 0xFF;
+        mPathId = fopAcM_GetParamBit(param, 16, 8);
     }
 }
 
@@ -1317,8 +1368,8 @@ void daObj_Ikada_c::createInit() {
         mSvId[3] = fopAcM_createChild("Sv3", fopAcM_GetID(this), 0xffffffff, &current.pos, tevStr.mRoomNo, 0, 0, 0);
     }
 
-    mLightRotY = cM_rndF(32768.0f);
-    mLightRotX = cM_rndF(32768.0f);
+    mLightRotY = cM_rndF(0x8000);
+    mLightRotX = cM_rndF(0x8000);
 
     current.pos.y = dLib_getWaterY(current.pos, mObjAcch);
     mpBgW->SetGrpRoomInf(fopAcM_GetRoomNo(this));
@@ -1366,16 +1417,16 @@ void daObj_Ikada_c::createInit() {
             cXyz(0.0f, 0.0f, 0.0f),
             cXyz(100.0f, 530.0f, 0.0f),
         };
-        static const u32 params[] = {4, 4, 4, 4, 0x2000000};
+        static const u32 param[] = {4, 4, 4, 4, 0x2000000};
         static const f32 flag_scale[] = {0.2f, 0.0f, 0.0f, 0.0f, 0.12f};
 
-        mFlagPcId = fopAcM_create(PROC_MAJUU_FLAG, params[mType], &current.pos, tevStr.mRoomNo, &current.angle);
+        mFlagPcId = fopAcM_create(fpcNm_MAJUU_FLAG_e, param[mType], &current.pos, tevStr.mRoomNo, &current.angle);
         mFlagOffset = flag_offset[mType];
         mFlagScale = flag_scale[mType];
     }
 
-    mWave.mAnimX = cM_rndF(32768.0f);
-    mWave.mAnimZ = cM_rndF(32768.0f);
+    mWave.mAnimX = cM_rndF(0x8000);
+    mWave.mAnimZ = cM_rndF(0x8000);
 
     if (mType == 4) {
         mpModel->calc();
@@ -1384,8 +1435,8 @@ void daObj_Ikada_c::createInit() {
         cXyz* pcVar8 = &mRopeLine.getPos(0)[m07D8] - 1;
         cXyz* pcVar7 = &m07DC[m07D8 - 1];
 
-        mDoMtx_stack_c::copy(mpModel->getAnmMtx(1));
-        mDoMtx_stack_c::transM(m_crane_offset.x, m_crane_offset.y, m_crane_offset.z);
+        mDoMtx_stack_c::copy(mpModel->getAnmMtx(VSVSP_JNT_SV_CREAN_e));
+        mDoMtx_stack_c::transM(m_crane_offset);
         mDoMtx_stack_c::multVecZero(pcVar8);
 
         cXyz sp80(0.0f, -1.0f, 0.0f);
@@ -1416,7 +1467,7 @@ void daObj_Ikada_c::createInit() {
         mDoMtx_stack_c::transS(pcVar8->x, pcVar8->y, pcVar8->z);
         mDoMtx_stack_c::ZXYrotM((s16)cM_atan2s(sp68.z, sp68.y), shape_angle.y, (s16)cM_atan2s(-sp68.x, std::sqrtf(sp68.y * sp68.y + sp68.z * sp68.z)));
         mDoMtx_stack_c::XrotM(-0x4000);
-        mDoMtx_stack_c::multVecZero(&m0474);
+        mDoMtx_stack_c::multVecZero(&mCranePos);
         mpRopeEnd->setBaseTRMtx(mDoMtx_stack_c::get());
     }
 
@@ -1427,8 +1478,8 @@ void daObj_Ikada_c::createInit() {
 
 /* 00004838-00004B60       .text _createHeap__13daObj_Ikada_cFv */
 BOOL daObj_Ikada_c::_createHeap() {
-    static const s32 bdl[] = {IKADAH_BDL_VIKAE, IKADAH_BDL_VTSP, IKADAH_BDL_VIKAH, IKADAH_BDL_VTSP2, IKADAH_BDL_VSVSP};
-    static const s32 dzb[] = {IKADAH_DZB_VIKAE, IKADAH_DZB_VTSP, IKADAH_DZB_VIKAH, IKADAH_DZB_VTSP, IKADAH_DZB_VSVSP};
+    static const s32 bdl[] = {dRes_INDEX_IKADAH_BDL_VIKAE_e, dRes_INDEX_IKADAH_BDL_VTSP_e, dRes_INDEX_IKADAH_BDL_VIKAH_e, dRes_INDEX_IKADAH_BDL_VTSP2_e, dRes_INDEX_IKADAH_BDL_VSVSP_e};
+    static const s32 dzb[] = {dRes_INDEX_IKADAH_DZB_VIKAE_e, dRes_INDEX_IKADAH_DZB_VTSP_e, dRes_INDEX_IKADAH_DZB_VIKAH_e, dRes_INDEX_IKADAH_DZB_VTSP_e, dRes_INDEX_IKADAH_DZB_VSVSP_e};
 
     J3DModelData* modelData = (J3DModelData*)dComIfG_getObjectRes(m_arc_name, bdl[mType]);
     JUT_ASSERT(2170, modelData != NULL);
@@ -1439,22 +1490,22 @@ BOOL daObj_Ikada_c::_createHeap() {
     }
 
     if (mType == 4) {
-        J3DAnmTransform* bck = (J3DAnmTransform*)dComIfG_getObjectRes(m_arc_name, IKADAH_BCK_SVSHIP_KAITEN);
+        J3DAnmTransform* bck = (J3DAnmTransform*)dComIfG_getObjectRes(m_arc_name, dRes_INDEX_IKADAH_BCK_SVSHIP_KAITEN_e);
         JUT_ASSERT(2180, bck != NULL);
 
-        if (!mBckAnm.init(modelData, bck, true, J3DFrameCtrl::EMode_LOOP, 1.0f, 0, -1, false)) {
+        if (!mBckAnm.init(modelData, bck, true, J3DFrameCtrl::EMode_LOOP)) {
             return FALSE;
         }
     }
 
-    mpModel->setUserArea((u32)this);
+    mpModel->setUserArea((uintptr_t)this);
 
     if (mType == 4) {
         for (u16 i = 0; i < modelData->getJointNum(); i++) {
             switch (i) {
-            case 1:
-            case 2:
-            case 3:
+            case VSVSP_JNT_SV_CREAN_e:
+            case VSVSP_JNT_SV_REEL_e:
+            case VSVSP_JNT_SV_HANDLE_1_e:
                 modelData->getJointNodePointer(i)->setCallBack(nodeControl_CB);
                 break;
             }
@@ -1474,7 +1525,7 @@ BOOL daObj_Ikada_c::_createHeap() {
     }
 
     if (mType == 4) {
-        ResTIMG* pImg = (ResTIMG*)dComIfG_getObjectRes("Always", ALWAYS_BTI_ROPE);
+        ResTIMG* pImg = (ResTIMG*)dComIfG_getObjectRes("Always", dRes_INDEX_ALWAYS_BTI_ROPE_e);
         if (!mRopeLine.init(1, 200, pImg, 0)) {
             return FALSE;
         }
@@ -1482,7 +1533,7 @@ BOOL daObj_Ikada_c::_createHeap() {
 #if VERSION > VERSION_DEMO
         J3DModelData*
 #endif
-            modelData = (J3DModelData*)dComIfG_getObjectRes("Link", LINK_BDL_ROPEEND);
+            modelData = (J3DModelData*)dComIfG_getObjectRes("Link", dRes_INDEX_LINK_BDL_ROPEEND_e);
         JUT_ASSERT(2228, modelData != NULL);
 
         mpRopeEnd = mDoExt_J3DModel__create(modelData, 0x80000, 0x11000002);
@@ -1495,7 +1546,7 @@ BOOL daObj_Ikada_c::_createHeap() {
 
 /* 00004B60-00004C18       .text _create__13daObj_Ikada_cFv */
 cPhs_State daObj_Ikada_c::_create() {
-    fopAcM_SetupActor(this, daObj_Ikada_c);
+    fopAcM_ct(this, daObj_Ikada_c);
 
     cPhs_State ret = dComIfG_resLoad(&mPhase, m_arc_name);
     if (ret == cPhs_COMPLEATE_e) {
@@ -1574,18 +1625,18 @@ static actor_method_class daObj_IkadaMethodTable = {
 };
 
 actor_process_profile_definition g_profile_OBJ_IKADA = {
-    /* LayerID      */ fpcLy_CURRENT_e,
-    /* ListID       */ 0x0003,
-    /* ListPrio     */ fpcPi_CURRENT_e,
-    /* ProcName     */ PROC_OBJ_IKADA,
+    /* Layer ID     */ fpcLy_CURRENT_e,
+    /* List ID      */ 0x0003,
+    /* List Prio    */ fpcPi_CURRENT_e,
+    /* Proc Name    */ fpcNm_OBJ_IKADA_e,
     /* Proc SubMtd  */ &g_fpcLf_Method.base,
     /* Size         */ sizeof(daObj_Ikada_c),
-    /* SizeOther    */ 0,
+    /* Size Other   */ 0,
     /* Parameters   */ 0,
     /* Leaf SubMtd  */ &g_fopAc_Method.base,
-    /* Priority     */ PRIO_OBJ_IKADA,
+    /* Draw Prio    */ fpcDwPi_OBJ_IKADA_e,
     /* Actor SubMtd */ &daObj_IkadaMethodTable,
     /* Status       */ fopAcStts_CULL_e | fopAcStts_UNK40000_e,
     /* Group        */ fopAc_ACTOR_e,
-    /* CullType     */ fopAc_CULLBOX_CUSTOM_e,
+    /* Cull Type    */ fopAc_CULLBOX_CUSTOM_e,
 };

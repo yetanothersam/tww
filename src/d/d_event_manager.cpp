@@ -6,7 +6,6 @@
 #include "d/dolzel.h" // IWYU pragma: keep
 #include "d/d_event_manager.h"
 #include "d/d_com_inf_game.h"
-#include "d/d_procname.h"
 
 enum {
     ACT_WAIT,
@@ -245,8 +244,9 @@ static void* allOffObjectCallBack(fopAc_ac_c* actor, void*) {
 void dEvent_manager_c::startProc(dEvDtEvent_c* event) {
     dEv_seach_prm prm(NULL, 0, 0);
     for (s32 i = 0; i < event->getNStaff(); i++) {
+        dEvDtStaff_c* staff;
         int staffIdx = event->getStaff(i);
-        dEvDtStaff_c* staff = mList.getStaffP(staffIdx);
+        staff = mList.getStaffP(staffIdx);
         if (staff->getType() == dEvDtStaff_c::NORMAL_e) {
             fopAc_ac_c* actor = specialCast(staff->getName(), 1);
             if (actor == NULL) {
@@ -399,7 +399,7 @@ BOOL dEvent_manager_c::endCheckOld(const char* eventName) {
 
 /* 800745E0-80074718       .text getMyStaffId__16dEvent_manager_cFPCcP10fopAc_ac_ci */
 int dEvent_manager_c::getMyStaffId(const char* name, fopAc_ac_c* actor, int tagId) {
-    if (dComIfGp_event_getMode() == dEvtMode_NONE_e)
+    if (!dComIfGp_event_runCheck())
         return -1;
 
     if (mList.getHeaderP() == NULL)
@@ -489,11 +489,11 @@ int dEvent_manager_c::getMyActIdx(int staffIdx, const char* const* action, int a
 }
 
 /* 80074964-800749A0       .text getMyActName__16dEvent_manager_cFi */
-char* dEvent_manager_c::getMyActName(int staffIdx) {
+const char* dEvent_manager_c::getMyActName(int staffIdx) {
     if (staffIdx == -1)
         return NULL;
 
-    char* cutName = getMyNowCutName(staffIdx);
+    const char* cutName = getMyNowCutName(staffIdx);
     if (cutName == NULL)
         return NULL;
 
@@ -615,7 +615,7 @@ void dEvent_manager_c::exceptionProc() {
 }
 
 static void dummy1() {
-    OSReport("EVENT_DEBUG_OFF");
+    DEAD_STRING("EVENT_DEBUG_OFF");
 }
 
 
@@ -688,13 +688,13 @@ fopAc_ac_c* dEvent_manager_c::specialCast(const char* name, int flag) {
         return NULL;
 
     if (strcmp(name, "SHUTTER_DOOR") == 0) {
-        actor = specialCast_Shutter(PROC_DOOR10, flag);
+        actor = specialCast_Shutter(fpcNm_DOOR10_e, flag);
         if (actor == NULL)
-            actor = specialCast_Shutter(PROC_DOOR12, flag);
+            actor = specialCast_Shutter(fpcNm_DOOR12_e, flag);
         if (actor == NULL)
-            actor = specialCast_Shutter(PROC_KDDOOR, flag);
+            actor = specialCast_Shutter(fpcNm_KDDOOR_e, flag);
         if (actor == NULL)
-            actor = specialCast_Shutter(PROC_KNOB00, flag);
+            actor = specialCast_Shutter(fpcNm_KNOB00_e, flag);
         if (actor != NULL)
             dComIfGp_event_onEventFlag(0x10);
     }

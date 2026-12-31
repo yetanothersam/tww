@@ -5,10 +5,8 @@
 
 #include "d/dolzel_rel.h" // IWYU pragma: keep
 #include "d/actor/d_a_obj_swpush.h"
-#include "d/res/res_kbota_00.h"
-#include "d/res/res_hhbot.h"
-#include "d/d_procname.h"
-#include "d/d_priority.h"
+#include "res/Object/Kbota_00.h"
+#include "res/Object/Hhbot.h"
 #include "d/d_com_inf_game.h"
 #include "d/d_bg_w_sv.h"
 #include "d/actor/d_a_player.h"
@@ -26,8 +24,8 @@ const daObjSwpush::Attr_c daObjSwpush::Act_c::M_attr[] = {
         /* mBgArcName       */ daObjSwpush::Act_c::M_arcname_kbota,
         /* mModelArcName    */ daObjSwpush::Act_c::M_arcname_kbota,
         /* mBtpArcName      */ NULL,
-        /* mBgResIndex      */ KBOTA_00_DZB_KBOTA_00,
-        /* mModelResIndices */ { KBOTA_00_BDL_KBOTA_00, KBOTA_00_BDL_KBOTA_00 },
+        /* mBgResIndex      */ dRes_INDEX_KBOTA_00_DZB_KBOTA_00_e,
+        /* mModelResIndices */ { dRes_INDEX_KBOTA_00_BDL_KBOTA_00_e, dRes_INDEX_KBOTA_00_BDL_KBOTA_00_e },
         /* mBtpResIndex     */ -1,
         /* mSpring          */ 0.9f,
         /* mSpeedDecay      */ 0.6f,
@@ -50,8 +48,8 @@ const daObjSwpush::Attr_c daObjSwpush::Act_c::M_attr[] = {
         /* mBgArcName       */ daObjSwpush::Act_c::M_arcname_kbota,
         /* mModelArcName    */ daObjSwpush::Act_c::M_arcname_kbota,
         /* mBtpArcName      */ NULL,
-        /* mBgResIndex      */ KBOTA_00_DZB_KBOTA_00,
-        /* mModelResIndices */ { KBOTA_00_BDL_KBOTA_00, KBOTA_00_BDL_KBOTA_00 },
+        /* mBgResIndex      */ dRes_INDEX_KBOTA_00_DZB_KBOTA_00_e,
+        /* mModelResIndices */ { dRes_INDEX_KBOTA_00_BDL_KBOTA_00_e, dRes_INDEX_KBOTA_00_BDL_KBOTA_00_e },
         /* mBtpResIndex     */ -1,
         /* mSpring          */ 0.9f,
         /* mSpeedDecay      */ 0.6f,
@@ -74,8 +72,8 @@ const daObjSwpush::Attr_c daObjSwpush::Act_c::M_attr[] = {
         /* mBgArcName       */ daObjSwpush::Act_c::M_arcname_kbota,
         /* mModelArcName    */ daObjSwpush::Act_c::M_arcname_kbota,
         /* mBtpArcName      */ NULL,
-        /* mBgResIndex      */ KBOTA_00_DZB_KBOTA_00,
-        /* mModelResIndices */ { KBOTA_00_BDL_KBOTA_00, KBOTA_00_BDL_KBOTA_00 },
+        /* mBgResIndex      */ dRes_INDEX_KBOTA_00_DZB_KBOTA_00_e,
+        /* mModelResIndices */ { dRes_INDEX_KBOTA_00_BDL_KBOTA_00_e, dRes_INDEX_KBOTA_00_BDL_KBOTA_00_e },
         /* mBtpResIndex     */ -1,
         /* mSpring          */ 0.9f,
         /* mSpeedDecay      */ 0.6f,
@@ -89,7 +87,7 @@ const daObjSwpush::Attr_c daObjSwpush::Act_c::M_attr[] = {
         /* m44              */ 2.5f,
         /* mPauseDuration   */ 10
     },
-    {
+    { // Unused type
         /* mHeapSize        */ 0x8000,
         /* mFlags           */ static_cast<AttrFlag_e>(FLAG_REQ_HEAVY | FLAG_STAY_PRESSED | FLAG_OBEY_SAVE),
         /* mScale           */ 1.5f,
@@ -98,8 +96,8 @@ const daObjSwpush::Attr_c daObjSwpush::Act_c::M_attr[] = {
         /* mBgArcName       */ daObjSwpush::Act_c::M_arcname_kbota,
         /* mModelArcName    */ daObjSwpush::Act_c::M_arcname_hhbot,
         /* mBtpArcName      */ NULL,
-        /* mBgResIndex      */ KBOTA_00_DZB_KBOTA_00,
-        /* mModelResIndices */ { HHBOT_BDL_HHBOT1, HHBOT_BDL_HHBOT1 },
+        /* mBgResIndex      */ dRes_INDEX_KBOTA_00_DZB_KBOTA_00_e,
+        /* mModelResIndices */ { dRes_INDEX_HHBOT_BDL_HHBOT1_e, dRes_INDEX_HHBOT_BDL_HHBOT1_e },
         /* mBtpResIndex     */ 0xFFFF,
         /* mSpring          */ 0.93f,
         /* mSpeedDecay      */ 0.42f,
@@ -158,15 +156,15 @@ bool daObjSwpush::Act_c::create_heap() {
     }
     mpModel = mDoExt_J3DModel__create(model_data, 0x80000, flag);
     if (mpModel) {
-        model_data->getJointNodePointer(1)->setCallBack(jnodeCB);
-        mpModel->setUserArea((u32) this);
+        model_data->getJointNodePointer(KBOTA_00_JNT_BOTAN_e)->setCallBack(jnodeCB);
+        mpModel->setUserArea((uintptr_t) this);
     }
 
     BOOL btp_success = TRUE;
     if (attr().mBtpArcName != NULL) {
         J3DAnmTexPattern* btp_data = (J3DAnmTexPattern*) dComIfG_getObjectRes(attr().mBtpArcName, attr().mBtpResIndex);
         JUT_ASSERT(0x21E, btp_data != NULL);
-        btp_success = mBtpAnm.init(model_data, btp_data, TRUE, J3DFrameCtrl::EMode_NONE, 1.0f, 0, -1, false, FALSE);
+        btp_success = mBtpAnm.init(model_data, btp_data, TRUE, J3DFrameCtrl::EMode_NONE);
     }
 
     cBgD_t* bg_data = (cBgD_t*) dComIfG_getObjectRes(attr().mBgArcName, attr().mBgResIndex);
@@ -203,7 +201,7 @@ cPhs_State daObjSwpush::Act_c::create_res_load() {
 
 /* 0000051C-000008C4       .text Mthd_Create__Q211daObjSwpush5Act_cFv */
 cPhs_State daObjSwpush::Act_c::Mthd_Create() {
-    fopAcM_SetupActor(this, daObjSwpush::Act_c);
+    fopAcM_ct(this, daObjSwpush::Act_c);
 
     prmZ_init();
     mType = prm_get_type();
@@ -316,7 +314,8 @@ void daObjSwpush::Act_c::init_mtx() {
 /* 00000AA0-00000B34       .text set_btp_frame__Q211daObjSwpush5Act_cFv */
 void daObjSwpush::Act_c::set_btp_frame() {
     if (attr().mBtpArcName != NULL) {
-        mBtpAnm.setFrame(is_switch() ? 1.0f : 0.0f);
+        f32 tmp1 = is_switch() ? 1.0f : 0.0f;
+        mBtpAnm.setFrame(tmp1);
     }
 }
 
@@ -363,7 +362,7 @@ void daObjSwpush::Act_c::rideCB(dBgW* bgw, fopAc_ac_c* i_ac, fopAc_ac_c* i_pt) {
                     i_this->mRidingMode = 1;
                 }
 
-                bool is_player = fopAcM_GetProfName(i_pt) == PROC_PLAYER;
+                bool is_player = fopAcM_GetProfName(i_pt) == fpcNm_PLAYER_e;
                 if (is_player) {
                     i_this->mVibTimer = 4;
                 }
@@ -799,6 +798,7 @@ BOOL Mthd_Draw(void* i_this) {
 
 /* 00002078-00002080       .text Mthd_IsDelete__Q211daObjSwpush28@unnamed@d_a_obj_swpush_cpp@FPv */
 BOOL Mthd_IsDelete(void* i_this) {
+    UNUSED(i_this);
     return TRUE;
 }
 
@@ -813,18 +813,18 @@ static actor_method_class Mthd_Table = {
 }; // namespace daObjSwpush
 
 actor_process_profile_definition g_profile_Obj_Swpush = {
-    /* LayerID      */ fpcLy_CURRENT_e,
-    /* ListID       */ 0x0002,
-    /* ListPrio     */ fpcPi_CURRENT_e,
-    /* ProcName     */ PROC_Obj_Swpush,
+    /* Layer ID     */ fpcLy_CURRENT_e,
+    /* List ID      */ 0x0002,
+    /* List Prio    */ fpcPi_CURRENT_e,
+    /* Proc Name    */ fpcNm_Obj_Swpush_e,
     /* Proc SubMtd  */ &g_fpcLf_Method.base,
     /* Size         */ sizeof(daObjSwpush::Act_c),
-    /* SizeOther    */ 0,
+    /* Size Other   */ 0,
     /* Parameters   */ 0,
     /* Leaf SubMtd  */ &g_fopAc_Method.base,
-    /* Priority     */ PRIO_Obj_Swpush,
+    /* Draw Prio    */ fpcDwPi_Obj_Swpush_e,
     /* Actor SubMtd */ &daObjSwpush::Mthd_Table,
     /* Status       */ fopAcStts_CULL_e | fopAcStts_UNK40000_e,
     /* Group        */ fopAc_ACTOR_e,
-    /* CullType     */ fopAc_CULLBOX_CUSTOM_e,
+    /* Cull Type    */ fopAc_CULLBOX_CUSTOM_e,
 };

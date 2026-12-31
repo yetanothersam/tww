@@ -23,34 +23,33 @@ f32 daPy_lk_c::getHangMoveAnmSpeed() {
 int daPy_lk_c::getHangDirectionFromAngle() {
     s16 angle = m34E8 - shape_angle.y;
     if (abs(angle) > 0x78E4) {
-        return 1;
+        return DIR_BACKWARD;
     }
 
     if (angle >= 0x071C) {
-        return 2;
+        return DIR_LEFT;
     }
 
     if (angle <= -0x071C) {
-        return 3;
+        return DIR_RIGHT;
     }
 
-    return 0;
+    return DIR_FORWARD;
 }
 
 /* 80133FB4-801342D8       .text changeHangMoveProc__9daPy_lk_cFi */
 BOOL daPy_lk_c::changeHangMoveProc(int i_direction) {
-    s16 uVar1;
-
-    if ((!(mAcch.ChkGroundHit())) || !dComIfG_Bgsp()->ChkPolySafe(mAcch.m_gnd)) {
+    if (!mAcch.ChkGroundHit() || !dComIfG_Bgsp()->ChkPolySafe(mAcch.m_gnd)) {
         return false;
     }
     if (dComIfG_Bgsp()->GetTriPla(mAcch.m_gnd)->GetNP()->y < 0.9986f) {
         return false;
     }
 
-    if (i_direction == 2) {
+    s16 uVar1;
+    if (i_direction == DIR_LEFT) {
         uVar1 = shape_angle.y + 0x4000;
-    } else if (i_direction == 3) {
+    } else if (i_direction == DIR_RIGHT) {
         uVar1 = shape_angle.y + -0x4000;
     } else {
         uVar1 = current.angle.y;
@@ -104,25 +103,24 @@ BOOL daPy_lk_c::changeHangMoveProc(int i_direction) {
 }
 
 /* 801342D8-80134440       .text changeHangEndProc__9daPy_lk_cFi */
-int daPy_lk_c::changeHangEndProc(int param_0) {
-    MtxP pMVar6 = mpCLModel->getAnmMtx(0);
+BOOL daPy_lk_c::changeHangEndProc(BOOL i_canLetGo) {
+    MtxP mtx = mpCLModel->getAnmMtx(CL_JNT_LINK_ROOT_e);
     cXyz pos;
-
-    pos.x = pMVar6[0][3] - cM_ssin(shape_angle.y) * 4.0f;
-    pos.y = pMVar6[1][3];
-    pos.z = pMVar6[2][3] - cM_scos(shape_angle.y) * 4.0f;
+    pos.x = mtx[0][3] - cM_ssin(shape_angle.y) * 4.0f;
+    pos.y = mtx[1][3];
+    pos.z = mtx[2][3] - cM_scos(shape_angle.y) * 4.0f;
 
     mGndChk.SetPos(&pos);
     mHangGroundH = dComIfG_Bgsp()->GroundCross(&mGndChk);
-    if (-G_CM3D_F_INF != mHangGroundH) {
+    if (mHangGroundH != -G_CM3D_F_INF) {
         m3588 = dComIfG_Bgsp()->GetAttributeCode(mGndChk);
     } else {
         m3588 = dBgS_Attr_UNK1B_e;
     }
     if (mHangGroundH > mFootData[1].field_0x018.y + current.pos.y) {
-        return procLand_init(m_HIO->mAutoJump.m.field_0x24, 0);
+        return procLand_init(m_HIO->mAutoJump.m.field_0x24, FALSE);
     }
-    if (param_0 != 0) {
+    if (i_canLetGo) {
         dComIfGp_setDoStatus(dActStts_LET_GO_e);
         if (doTrigger()) {
             speed.y = 0.0f;
@@ -175,15 +173,27 @@ BOOL daPy_lk_c::procHangStart_init() {
     cXyz local_28;
     cXyz local_34;
 
-    if (mCurProc != daPyProc_ROPE_UP_HANG_e && mCurProc != daPyProc_ROPE_UP_e) {
+    if (
+        mCurProc != daPyProc_ROPE_UP_HANG_e
+#if VERSION > VERSION_DEMO
+        && mCurProc != daPyProc_ROPE_UP_e
+#endif
+    ) {
         local_34.set(m3724.x, 0.0f, m3724.z);
         local_28.set(current.pos.x, 0.0f, current.pos.z);
         if (local_34.abs(local_28) > (mAcchCir[0].GetWallR() + 20.0f)) {
             return false;
         }
     }
+#if VERSION > VERSION_DEMO
     s32 sVar3 = 0;
-    if (mCurProc != daPyProc_ROPE_UP_HANG_e && mCurProc != daPyProc_ROPE_UP_e) {
+#endif
+    if (
+        mCurProc != daPyProc_ROPE_UP_HANG_e
+#if VERSION > VERSION_DEMO
+        && mCurProc != daPyProc_ROPE_UP_e
+#endif
+    ) {
         local_1c.x = m3724.x - 1.5f * cM_ssin(m352C);
         local_1c.y = m3724.y + 10.0f;
         local_1c.z = m3724.z - 1.5f * cM_scos(m352C);
@@ -196,12 +206,16 @@ BOOL daPy_lk_c::procHangStart_init() {
         local_1c.x = m3724.x - 2.25f * cM_ssin(m352C);
         local_1c.y = m3724.y + 10.0f;
         local_1c.z = m3724.z - 2.25f * cM_scos(m352C);
+#if VERSION > VERSION_DEMO
         if (!strcmp(dComIfGp_getStartStageName(), "GanonK")) {
             sVar3 = 1;
         }
+#endif
     }
     commonProcInit(daPyProc_HANG_START_e);
-    mProcVar0.m3570 = sVar3;
+#if VERSION > VERSION_DEMO
+    mProcVar6.m3570 = sVar3;
+#endif
     setSingleMoveAnime(
         ANM_VJMPCHA,
         m_HIO->mWallCatch.m.field_0x44,
@@ -212,24 +226,35 @@ BOOL daPy_lk_c::procHangStart_init() {
     current.pos = local_1c;
     shape_angle.y = m352C + 0x8000;
     current.angle.y = shape_angle.y;
-    mVelocity = 0.0f;
+    mNormalSpeed = 0.0f;
     speed.y = 0.0f;
-    dComIfGp_setPlayerStatus0(0, daPyStts0_UNK100_e);
+    dComIfGp_setPlayerStatus0(0, daPyStts0_HANG_e);
     mHangGroundH = mAcch.GetGroundH();
     return true;
 }
 
 /* 80134908-801349D8       .text procHangStart__9daPy_lk_cFv */
 BOOL daPy_lk_c::procHangStart() {
-    if (changeHangEndProc(1)) {
+    if (changeHangEndProc(TRUE)) {
         return true;
     }
 
-    if (((mFrameCtrlUnder[UNDER_MOVE0_e].getRate() < 0.01f) ||
-         (mFrameCtrlUnder[UNDER_MOVE0_e].getFrame() > m_HIO->mWallCatch.m.field_0x50)) &&
-        (mStickDistance > 0.05f || mProcVar0.m3570 != 0))
+    if (
+        (mFrameCtrlUnder[UNDER_MOVE0_e].getRate() < 0.01f || (mFrameCtrlUnder[UNDER_MOVE0_e].getFrame() > m_HIO->mWallCatch.m.field_0x50)) &&
+        (
+            mStickDistance > 0.05f
+#if VERSION > VERSION_DEMO
+            || mProcVar6.m3570 != 0
+#endif
+        )
+    )
     {
-        if (getDirectionFromShapeAngle() == DIR_FORWARD || mProcVar0.m3570 != 0) {
+        if (
+            getDirectionFromShapeAngle() == DIR_FORWARD
+#if VERSION > VERSION_DEMO
+            || mProcVar6.m3570 != 0
+#endif
+        ) {
             procHangClimb_init(m_HIO->mWallCatch.m.field_0x2C);
         }
     } else {
@@ -265,9 +290,7 @@ BOOL daPy_lk_c::procHangFallStart_init(cM3dGPla* param_0) {
             local_40.z += dVar10;
         }
     }
-    local_4c.x = local_40.x + dVar11;
-    local_4c.y = local_40.y;
-    local_4c.z = local_40.z + dVar10;
+    local_4c.set(local_40.x + dVar11, local_40.y, local_40.z + dVar10);
     mLinkLinChk.Set(&local_40, &local_4c, this);
     if (dComIfG_Bgsp()->LineCross(&mLinkLinChk)) {
         param_0 = dComIfG_Bgsp()->GetTriPla(mLinkLinChk);
@@ -317,29 +340,28 @@ BOOL daPy_lk_c::procHangFallStart_init(cM3dGPla* param_0) {
     setSingleMoveAnime(
         ANM_HANGING, m_HIO->mHang.m.field_0x4, m_HIO->mHang.m.field_0x8, m_HIO->mHang.m.field_0x0, morf
     );
-    mVelocity = 0.0f;
+    mNormalSpeed = 0.0f;
     speed.y = 0.0f;
-    dComIfGp_setPlayerStatus0(0, daPyStts0_UNK100_e);
+    dComIfGp_setPlayerStatus0(0, daPyStts0_HANG_e);
     voiceStart(11);
     return true;
 }
 
 /* 80134DF8-80134EF0       .text procHangFallStart__9daPy_lk_cFv */
 BOOL daPy_lk_c::procHangFallStart() {
-    int iVar2;
-
+    BOOL canLetGo;
     if (mFrameCtrlUnder[UNDER_MOVE0_e].getRate() < 0.01f ||
         mFrameCtrlUnder[UNDER_MOVE0_e].getFrame() > m_HIO->mHang.m.field_0xC)
     {
-        iVar2 = 1;
+        canLetGo = TRUE;
     } else {
-        iVar2 = 0;
+        canLetGo = FALSE;
     }
-    if (changeHangEndProc(iVar2)) {
+    if (changeHangEndProc(canLetGo)) {
         return true;
     }
 
-    if (iVar2 != 0) {
+    if (canLetGo) {
         if (checkModeFlg(ModeFlg_00000400)) {
             offModeFlg(ModeFlg_00000400);
             onModeFlg(ModeFlg_00000100);
@@ -347,16 +369,16 @@ BOOL daPy_lk_c::procHangFallStart() {
         if (checkModeFlg(ModeFlg_00000100)) {
             setTextureAnime(7, 0);
         }
-        iVar2 = getHangDirectionFromAngle();
-        if (mStickDistance > 0.05f && iVar2 != 1) {
-            procHangUp_init(iVar2);
+        int direction = getHangDirectionFromAngle();
+        if (mStickDistance > 0.05f && direction != DIR_BACKWARD) {
+            procHangUp_init(direction);
         }
     }
     return true;
 }
 
 /* 80134EF0-80134F74       .text procHangUp_init__9daPy_lk_cFi */
-BOOL daPy_lk_c::procHangUp_init(int param_0) {
+BOOL daPy_lk_c::procHangUp_init(int i_direction) {
     commonProcInit(daPyProc_HANG_UP_e);
     setSingleMoveAnime(
         ANM_HANGUP,
@@ -365,15 +387,15 @@ BOOL daPy_lk_c::procHangUp_init(int param_0) {
         m_HIO->mHang.m.field_0x2,
         m_HIO->mHang.m.field_0x20
     );
-    dComIfGp_setPlayerStatus0(0, daPyStts0_UNK100_e);
-    mProcVar0.m3570 = param_0;
-    mVelocity = 0.0f;
+    dComIfGp_setPlayerStatus0(0, daPyStts0_HANG_e);
+    mProcVar6.mHangUpDirection = i_direction;
+    mNormalSpeed = 0.0f;
     return true;
 }
 
 /* 80134F74-80135094       .text procHangUp__9daPy_lk_cFv */
 BOOL daPy_lk_c::procHangUp() {
-    if (changeHangEndProc(1)) {
+    if (changeHangEndProc(TRUE)) {
         if (mCurProc == daPyProc_FALL_e) {
             current.pos.x = current.pos.x - 8.0f * cM_ssin(shape_angle.y);
             current.pos.z = current.pos.z - 8.0f * cM_scos(shape_angle.y);
@@ -381,13 +403,13 @@ BOOL daPy_lk_c::procHangUp() {
         return true;
     }
 
-    if ((mFrameCtrlUnder[UNDER_MOVE0_e].getRate() < 0.01f) ||
-        (mFrameCtrlUnder[UNDER_MOVE0_e].getFrame() > m_HIO->mHang.m.field_0x1C))
+    if (mFrameCtrlUnder[UNDER_MOVE0_e].getRate() < 0.01f ||
+        mFrameCtrlUnder[UNDER_MOVE0_e].getFrame() > m_HIO->mHang.m.field_0x1C)
     {
-        if (mProcVar0.m3570 == 0) {
+        if (mProcVar6.mHangUpDirection == DIR_FORWARD) {
             procHangClimb_init(m_HIO->mWallCatch.m.field_0x2C);
-        } else if (changeHangMoveProc(mProcVar0.m3570)) {
-            procHangMove_init(mProcVar0.m3570);
+        } else if (changeHangMoveProc(mProcVar6.mHangUpDirection)) {
+            procHangMove_init(mProcVar6.mHangUpDirection);
         } else {
             procHangWait_init();
         }
@@ -401,30 +423,27 @@ BOOL daPy_lk_c::procHangWait_init() {
     setSingleMoveAnime(ANM_VJMPCHA, 0.0f, m_HIO->mWallCatch.m.field_0x2, -1, 5.0f);
     setTextureAnime(9, 0);
     mpSeAnmFrameCtrl = NULL;
-    mVelocity = 0.0f;
+    mNormalSpeed = 0.0f;
     speed.y = 0.0f;
-    dComIfGp_setPlayerStatus0(0, daPyStts0_UNK100_e);
+    dComIfGp_setPlayerStatus0(0, daPyStts0_HANG_e);
     return true;
 }
 
 /* 80135140-801351FC       .text procHangWait__9daPy_lk_cFv */
 BOOL daPy_lk_c::procHangWait() {
-    int iVar2;
-
-    iVar2 = changeHangEndProc(1);
-    if (iVar2 != 0) {
+    if (changeHangEndProc(TRUE)) {
         return true;
     }
 
     setHangShapeOffset();
 
     if (mStickDistance > 0.05f) {
-        iVar2 = getHangDirectionFromAngle();
-        if (iVar2 == 0) {
+        int direction = getHangDirectionFromAngle();
+        if (direction == DIR_FORWARD) {
             procHangClimb_init(m_HIO->mWallCatch.m.field_0x2C);
-        } else if (iVar2 != 1 && changeHangMoveProc(iVar2)) {
+        } else if (direction != DIR_BACKWARD && changeHangMoveProc(direction)) {
             s16 sVar1 = m34EC;
-            procHangMove_init(iVar2);
+            procHangMove_init(direction);
             m34EC = sVar1;
         }
     }
@@ -432,65 +451,63 @@ BOOL daPy_lk_c::procHangWait() {
 }
 
 /* 801351FC-80135354       .text procHangMove_init__9daPy_lk_cFi */
-BOOL daPy_lk_c::procHangMove_init(int param_0) {
-    daPy_ANM dVar1;
-
+BOOL daPy_lk_c::procHangMove_init(int i_direction) {
     commonProcInit(daPyProc_HANG_MOVE_e);
-    if (param_0 == 2) {
-        dVar1 = ANM_HANGMOVEL;
+
+    daPy_ANM anm;
+    if (i_direction == DIR_LEFT) {
+        anm = ANM_HANGMOVEL;
         current.angle.y = shape_angle.y + 0x4000;
     } else {
-        dVar1 = ANM_HANGMOVER;
+        anm = ANM_HANGMOVER;
         current.angle.y = shape_angle.y + -0x4000;
     }
-    f32 dVar3 = getHangMoveAnmSpeed();
-    setSingleMoveAnime(dVar1, dVar3, 0.0f, -1, m_HIO->mHang.m.field_0x2C);
-    dComIfGp_setPlayerStatus0(0, daPyStts0_UNK100_e);
-    mVelocity = 0.0f;
+    setSingleMoveAnime(anm, getHangMoveAnmSpeed(), 0.0f, -1, m_HIO->mHang.m.field_0x2C);
+    dComIfGp_setPlayerStatus0(0, daPyStts0_HANG_e);
+    mNormalSpeed = 0.0f;
     cXyz local_1c = mLeftHandPos - mRightHandPos;
-    dVar3 = local_1c.absXZ();
-    m35A0 = dVar3;
+    m35A0 = local_1c.absXZ();
     return true;
 }
 
 /* 80135354-801357C0       .text procHangMove__9daPy_lk_cFv */
 BOOL daPy_lk_c::procHangMove() {
-    int iVar7 = getHangDirectionFromAngle();
+    int direction = getHangDirectionFromAngle();
 
-    if (!changeHangEndProc(1)) {
-        if (iVar7 == 0 && mStickDistance > 0.05f) {
+    if (!changeHangEndProc(TRUE)) {
+        if (direction == DIR_FORWARD && mStickDistance > 0.05f) {
             procHangClimb_init(m_HIO->mWallCatch.m.field_0x2C);
         } else {
             J3DFrameCtrl& frameCtrl = mFrameCtrlUnder[UNDER_MOVE0_e];
             frameCtrl.setRate(getHangMoveAnmSpeed());
             if (frameCtrl.checkPass(0.0f) != 0) {
                 s16 sVar3 = m34EC;
-                if (mStickDistance > 0.05f && iVar7 != 1 && changeHangMoveProc(iVar7)) {
-                    procHangMove_init(iVar7);
+                if (mStickDistance > 0.05f && direction != DIR_BACKWARD && changeHangMoveProc(direction)) {
+                    procHangMove_init(direction);
                 } else {
                     procHangWait_init();
                 }
                 m34EC = sVar3;
             } else {
                 cXyz local_64 = mRightHandPos - mLeftHandPos;
-                float dVar12 = local_64.absXZ();
-                if (changeHangMoveProc(4)) {
-                    mVelocity = std::fabsf(dVar12 - m35A0) * m_HIO->mHang.m.field_0x30;
-                    float fVar1 = cM_ssin(shape_angle.y);
-                    float fVar2 = cM_scos(shape_angle.y);
-                    float dVar13 = cM_ssin(current.angle.y);
-                    float dVar11 = cM_scos(current.angle.y);
+                f32 dVar12 = local_64.absXZ();
+                if (changeHangMoveProc(DIR_NONE)) {
+                    mNormalSpeed = std::fabsf(dVar12 - m35A0) * m_HIO->mHang.m.field_0x30;
+                    f32 fVar1 = cM_ssin(shape_angle.y);
+                    f32 fVar2 = cM_scos(shape_angle.y);
+                    f32 dVar13 = cM_ssin(current.angle.y);
+                    f32 dVar11 = cM_scos(current.angle.y);
                     cXyz local_70;
                     local_70.set(
-                        current.pos.x + (mVelocity * dVar13) - 30.0f * fVar1,
+                        current.pos.x + (mNormalSpeed * dVar13) - 30.0f * fVar1,
                         current.pos.y - 5.0f,
-                        current.pos.z + (mVelocity * dVar11) - 30.0f * fVar2
+                        current.pos.z + (mNormalSpeed * dVar11) - 30.0f * fVar2
                     );
                     cXyz local_7c;
                     local_7c.set(local_70.x + 60.0f * fVar1, local_70.y, local_70.z + 60.0f * fVar2);
                     mLinkLinChk.Set(&local_70, &local_7c, this);
                     if (!dComIfG_Bgsp()->LineCross(&mLinkLinChk)) {
-                        mVelocity = 0.0f;
+                        mNormalSpeed = 0.0f;
                     } else {
                         cM3dGPla* triPla = dComIfG_Bgsp()->GetTriPla(mLinkLinChk);
                         s16 sVar6 = cM_atan2s(triPla->GetNP()->x, triPla->GetNP()->z) + 0x8000;
@@ -500,11 +517,10 @@ BOOL daPy_lk_c::procHangMove() {
                             } else {
                                 current.angle.y = sVar6 + -0x4000;
                             }
-                            s16 sVar7 = shape_angle.y - sVar6;
-                            m34EC += sVar7;
+                            m34EC += (s16)(shape_angle.y - sVar6);
                             shape_angle.y = sVar6;
                             cXyz local_88;
-                            local_88.set(*mLinkLinChk.GetLinP()->GetEndP());
+                            local_88.set(mLinkLinChk.GetCross());
                             local_88.x -= triPla->GetNP()->x * 1.5f;
                             local_88.y += 25.0f;
                             local_88.z -= triPla->GetNP()->z * 1.5f;
@@ -514,14 +530,14 @@ BOOL daPy_lk_c::procHangMove() {
                                 current.pos = local_88;
                             }
                         } else {
-                            current.pos.x = (mLinkLinChk.GetLinP()->GetEndP()->x - 1.5f * triPla->GetNP()->x) -
-                                            (mVelocity * dVar13);
-                            current.pos.z = (mLinkLinChk.GetLinP()->GetEndP()->z - 1.5f * triPla->GetNP()->z) -
-                                            (mVelocity * dVar11);
+                            current.pos.x = (mLinkLinChk.GetCross().x - 1.5f * triPla->GetNP()->x) -
+                                            (mNormalSpeed * dVar13);
+                            current.pos.z = (mLinkLinChk.GetCross().z - 1.5f * triPla->GetNP()->z) -
+                                            (mNormalSpeed * dVar11);
                         }
                     }
                 } else {
-                    mVelocity = 0.0f;
+                    mNormalSpeed = 0.0f;
                 }
                 m35A0 = dVar12;
             }
@@ -548,7 +564,7 @@ BOOL daPy_lk_c::procHangClimb_init(f32 param_0) {
         m_HIO->mWallCatch.m.field_0x28
     );
     dComIfGp_setPlayerStatus0(0, daPyStts0_UNK200_e);
-    mVelocity = 0.0f;
+    mNormalSpeed = 0.0f;
     voiceStart(32);
     return true;
 }
@@ -593,9 +609,9 @@ BOOL daPy_lk_c::procHangWallCatch_init() {
     current.pos = local_1c;
     shape_angle.y = m352C + 0x8000;
     current.angle.y = shape_angle.y;
-    mVelocity = 0.0f;
+    mNormalSpeed = 0.0f;
     speed.y = 0.0f;
-    dComIfGp_setPlayerStatus0(0, daPyStts0_UNK100_e);
+    dComIfGp_setPlayerStatus0(0, daPyStts0_HANG_e);
     return true;
 }
 

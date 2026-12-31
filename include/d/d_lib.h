@@ -3,7 +3,7 @@
 
 #include "dolphin/types.h"
 #include "SSystem/SComponent/c_xyz.h"
-#include "dolphin/mtx/mtx.h"
+#include "dolphin/mtx.h"
 #include "d/d_bg_s_acch.h"
 #include "dolphin/gx/GXStruct.h"
 #include "JSystem/J3DGraphAnimator/J3DModelData.h"
@@ -52,6 +52,9 @@ public:
 
 class CSTControl : public STControl {
 public:
+    CSTControl(s16 a, s16 b, s16 c, s16 d, f32 e = 0.9f, f32 f = 0.5f, s16 g = 0, s16 h = 0x2000)
+        : STControl(a, b, c, d, e, f, g, h)
+        {}
     virtual f32 getValueStick();
     virtual s16 getAngleStick();
 };

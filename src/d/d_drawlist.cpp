@@ -8,7 +8,7 @@
 #include "d/d_com_inf_game.h"
 #include "d/d_kankyo_rain.h"
 #include "d/actor/d_a_sea.h"
-#include "dolphin/gf/GF.h"
+#include "dolphin/gf.h"
 #include "f_op/f_op_camera.h"
 #include "m_Do/m_Do_graphic.h"
 #include "m_Do/m_Do_lib.h"
@@ -64,7 +64,7 @@ void dDlst_2DTri_c::draw() {
     GXSetNumTevStages(1);
     GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0);
     GXSetTevOp(GX_TEVSTAGE0, GX_PASSCLR);
-    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRC_ALPHA, GX_BL_INV_SRC_ALPHA, GX_LO_SET);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_SET);
     GXBegin(GX_TRIANGLES, GX_VTXFMT0, 3);
     GXPosition3s16(px[0], py[0], 0);
     GXPosition3s16(px[1], py[1], 0);
@@ -83,7 +83,7 @@ void dDlst_2DPoint_c::draw() {
     GXSetNumTevStages(1);
     GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD_NULL, GX_TEXMAP_NULL, GX_COLOR0A0);
     GXSetTevOp(GX_TEVSTAGE0, GX_PASSCLR);
-    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRC_ALPHA, GX_BL_INV_SRC_ALPHA, GX_LO_SET);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_SET);
     GXSetPointSize(mPointSize, GX_TO_ZERO);
     GXBegin(GX_POINTS, GX_VTXFMT0, 1);
     GXPosition3s16(mPosX, mPosY, 0);
@@ -96,10 +96,10 @@ void dDlst_2DT_c::draw() {
     f32 texH = mTexH;
     f32 xo = ((mX1 - mX0) * 0.5f) / mScaleX;
     f32 yo = ((mY1 - mY0) * 0.5f) / mScaleY;
-    u16 s0 = ((mCenterX - xo) / texW) * 32768.0f;
-    u16 t0 = ((mCenterY - yo) / texH) * 32768.0f;
-    u16 s1 = ((mCenterX + xo) / texW) * 32768.0f;
-    u16 t1 = ((mCenterY + yo) / texH) * 32768.0f;
+    u16 s0 = ((mCenterX - xo) / texW) * 0x8000;
+    u16 t0 = ((mCenterY - yo) / texH) * 0x8000;
+    u16 s1 = ((mCenterX + xo) / texW) * 0x8000;
+    u16 t1 = ((mCenterY + yo) / texH) * 0x8000;
 
     GXTexObj texObj;
     GXInitTexObj(&texObj, mpTexData, mTexW, mTexH, (GXTexFmt)mTexFmt, GX_CLAMP, GX_CLAMP, GX_FALSE);
@@ -166,7 +166,7 @@ void dDlst_2DT2_c::draw() {
     GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
     GXSetZCompLoc(0);
     GXSetZMode(GX_FALSE, GX_ALWAYS, GX_FALSE);
-    GXSetBlendMode(GX_BM_NONE, GX_BL_SRC_ALPHA, GX_BL_INV_SRC_ALPHA, GX_LO_CLEAR);
+    GXSetBlendMode(GX_BM_NONE, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
     GXSetAlphaCompare(GX_GREATER, 0, GX_AOP_OR, GX_GREATER, 0);
     GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, g_clearColor);
     GXSetCullMode(GX_CULL_NONE);
@@ -447,7 +447,7 @@ void dDlst_2DM_c::draw() {
     GXSetTevAlphaIn(GX_TEVSTAGE1, GX_CA_ZERO, GX_CA_TEXA, GX_CA_APREV, GX_CA_ZERO);
     GXSetTevAlphaOp(GX_TEVSTAGE1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
 
-    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRC_ALPHA, GX_BL_INV_SRC_ALPHA, GX_LO_SET);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_SET);
 
     GXBegin(GX_QUADS, GX_VTXFMT0, 4);
     GXPosition3s16((s32)mX0, (s32)mY0, 0);
@@ -533,8 +533,8 @@ void dDlst_2Dm_c::draw() {
         GXLoadTlut(&mTex[1].mTlutObj, GXGetTexObjTlut(&mTex[1].mTexObj));
 
     GXSetNumChans(0);
-    GXSetTevColor(GX_TEVREG0, mC0);
-    GXSetTevColor(GX_TEVREG1, mC1);
+    GXSetTevColor(GX_TEVREG0, mBlack);
+    GXSetTevColor(GX_TEVREG1, mWhite);
 
     GXSetNumTexGens(2);
     GXSetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX2x4, GX_TG_TEX0, GX_IDENTITY);
@@ -555,7 +555,7 @@ void dDlst_2Dm_c::draw() {
     GXSetTevAlphaOp(GX_TEVSTAGE1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
 
     GXSetAlphaCompare(GX_GREATER, 0, GX_AOP_OR, GX_GREATER, 0);
-    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRC_ALPHA, GX_BL_INV_SRC_ALPHA, GX_LO_SET);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_SET);
     GXLoadPosMtxImm(cMtx_getIdentity(), GX_PNMTX0);
     GXSetCurrentMtx(GX_PNMTX0);
 
@@ -618,7 +618,7 @@ void dDlst_2DMt_c::draw() {
         GXSetNumChans(0);
         GXSetNumTexGens(texIdx);
         GXSetNumTevStages(texIdx);
-        GXSetBlendMode(GX_BM_BLEND, GX_BL_SRC_ALPHA, GX_BL_INV_SRC_ALPHA, GX_LO_SET);
+        GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_SET);
         GXBegin(GX_QUADS, GX_VTXFMT0, 4);
 
         GXPosition3s16(mX0, mY0, 0);
@@ -712,7 +712,7 @@ void dDlst_effectLine_c::draw() {
     GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_A0);
     GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
     GXSetZMode(GX_FALSE, GX_LEQUAL, GX_FALSE);
-    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRC_ALPHA, GX_BL_INV_SRC_ALPHA, GX_LO_CLEAR);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
     GXSetAlphaCompare(GX_ALWAYS, 0, GX_AOP_OR, GX_ALWAYS, 0);
     GXSetCullMode(GX_CULL_NONE);
     GXSetClipMode(GX_CLIP_ENABLE);
@@ -723,7 +723,7 @@ void dDlst_effectLine_c::draw() {
     for (s32 i = 0; i < numSegments; i++) {
         cXyz pt0, pt1;
 
-        s16 angle = mRnd.getFX(32767.0f);
+        s16 angle = mRnd.getFX(0x7FFF);
 
         f32 rad0 = mRnd.getValue(field_0x28, field_0x2C);
         pt0.x = mPos.x + rad0 * cM_ssin(angle);
@@ -774,196 +774,20 @@ void dDlst_alphaModelData_c::set(u8 type, Mtx mtx, u8 alpha) {
 #include "assets/l_frontZMat.h"
 #include "assets/l_frontNoZSubMat.h"
 
-Vec l_bonboriPos[] = {
-    {0.0f, -200.0f, 0.0f},
-    {0.0f, 200.0f, 0.0f},
-    {100.0f, -173.205093f, 0.0f},
-    {160.02063f, -100.0f, -66.282722f},
-    {200.0f, 0.000006f, 0.0f},
-    {160.020615f, 100.000008f, -66.282715f},
-    {99.999992f, 173.205093f, 0.0f},
-    {70.710678f, -173.205093f, -70.710678f},
-    {66.282715f, -100.0f, -160.02063f},
-    {141.421356f, 0.000006f, -141.421356f},
-    {66.282707f, 100.000008f, -160.020615f},
-    {70.71067f, 173.205093f, -70.71067f},
-    {0.0f, -173.205093f, -100.0f},
-    {-66.282722f, -100.0f, -160.02063f},
-    {0.0f, 0.000006f, -200.0f},
-    {-66.282715f, 100.000008f, -160.020615f},
-    {0.0f, 173.205093f, -99.999985f},
-    {-70.710678f, -173.205093f, -70.710678f},
-    {-160.02063f, -100.0f, -66.282715f},
-    {-141.421356f, 0.000006f, -141.421356f},
-    {-160.020615f, 100.000008f, -66.282707f},
-    {-70.710663f, 173.205093f, -70.710663f},
-    {-100.0f, -173.205093f, 0.0f},
-    {-160.02063f, -100.0f, 66.282722f},
-    {-200.0f, 0.000006f, 0.0f},
-    {-160.020615f, 100.000008f, 66.282715f},
-    {-99.999985f, 173.205093f, 0.0f},
-    {-70.710678f, -173.205093f, 70.710678f},
-    {-66.282715f, -100.0f, 160.02063f},
-    {-141.421356f, 0.000006f, 141.421356f},
-    {-66.282707f, 100.000008f, 160.020615f},
-    {-70.710663f, 173.205093f, 70.710663f},
-    {0.0f, -173.205093f, 100.0f},
-    {66.282722f, -100.0f, 160.02063f},
-    {0.0f, 0.000006f, 200.0f},
-    {66.282715f, 100.000008f, 160.020615f},
-    {0.0f, 173.205093f, 99.999985f},
-    {70.710678f, -173.205093f, 70.710678f},
-    {160.02063f, -100.0f, 66.282715f},
-    {141.421356f, 0.000006f, 141.421356f},
-    {160.020615f, 100.000008f, 66.282707f},
-    {70.710663f, 173.205093f, 70.710663f},
-};
+#include "assets/l_bonboriPos__d_drawlist.h"
+
 #include "assets/l_bonboriDL.h"
 
-Vec l_s_beam_checkPos[] = {
-    {-97.608604f, -300.359589f, -0.000003f},
-    {-255.533127f, -185.632721f, 0.000074f},
-    {97.596741f, -300.359589f, -0.000003f},
-    {255.521301f, -185.632492f, 0.000074f},
-    {315.842987f, 0.00022f, 0.000074f},
-    {255.521301f, 185.63269f, 0.000074f},
-    {97.596741f, 300.359558f, 0.000074f},
-    {-97.608643f, 300.359558f, 0.000074f},
-    {-255.533127f, 185.632385f, 0.000074f},
-    {-315.855103f, 0.000068f, 0.000074f},
-    {449.556976f, 326.593872f, 9589.144531f},
-    {-449.568787f, 326.593262f, 9589.144531f},
-    {-171.723236f, 528.439392f, 9589.144531f},
-    {171.711975f, 528.439392f, 9589.144531f},
-    {555.685181f, 0.000297f, 9589.144531f},
-    {-555.697266f, 0.000068f, 9589.144531f},
-    {449.556976f, -326.593475f, 9589.144531f},
-    {-449.568787f, -326.593842f, 9589.144531f},
-    {171.711975f, -528.439453f, 9589.144531f},
-    {-171.723236f, -528.439453f, 9589.144531f},
-    {-178.75293f, -245.999161f, -0.000003f},
-    {-0.005948f, -304.071503f, -0.000003f},
-    {178.741028f, -245.999008f, -0.000003f},
-    {289.212738f, -93.963249f, 0.000074f},
-    {289.212738f, 93.963455f, 0.000074f},
-    {178.741028f, 245.99913f, 0.000074f},
-    {-0.005986f, 304.071564f, 0.000074f},
-    {-178.75293f, 245.998978f, 0.000074f},
-    {-289.224701f, 93.963226f, 0.000074f},
-    {-289.224701f, -93.963333f, 0.000074f},
-    {-326.284088f, 449.037415f, 9589.144531f},
-    {-0.00591f, 555.040955f, 9589.144531f},
-    {326.272583f, 449.037415f, 9589.144531f},
-    {527.922791f, 171.517319f, 9589.144531f},
-    {-527.934937f, 171.516785f, 9589.144531f},
-    {527.922791f, -171.516815f, 9589.144531f},
-    {-527.934937f, -171.517044f, 9589.144531f},
-    {326.272583f, -449.037384f, 9589.144531f},
-    {-0.005872f, -555.040894f, 9589.144531f},
-    {-326.284027f, -449.037384f, 9589.144531f},
-};
+#include "assets/l_s_beam_checkPos__d_drawlist.h"
+
 #include "assets/l_s_beam_checkDL.h"
 
-Vec l_cubePos[] = {
-    {-0.5f, -0.5f, -0.5f},
-    {-0.5f, -0.5f, 0.5f},
-    {-0.5f, 0.5f, -0.5f},
-    {-0.5f, 0.5f, 0.5f},
-    {0.5f, -0.5f, -0.5f},
-    {0.5f, -0.5f, 0.5f},
-    {0.5f, 0.5f, -0.5f},
-    {0.5f, 0.5f, 0.5f},
-};
+#include "assets/l_cubePos__d_drawlist.h"
+
 #include "assets/l_cubeDL.h"
 
-Vec l_bonbori2Pos[] = {
-    {33.141357f, -92.387955f, -19.134167f},
-    {19.134172f, -92.387955f, -33.141354f},
-    {0.000003f, -92.387955f, -38.268341f},
-    {-19.134167f, -92.387955f, -33.141357f},
-    {-33.141354f, -92.387955f, -19.134171f},
-    {-38.268341f, -92.387955f, -0.000002f},
-    {-33.141357f, -92.387955f, 19.134169f},
-    {-19.134172f, -92.387955f, 33.141357f},
-    {-0.000001f, -92.387955f, 38.268341f},
-    {19.134171f, -92.387955f, 33.141357f},
-    {33.141357f, -92.387955f, 19.134172f},
-    {38.268345f, -92.387955f, 0.0f},
-    {61.23724f, -70.710678f, -35.355331f},
-    {35.355339f, -70.710678f, -61.237236f},
-    {0.000005f, -70.710678f, -70.71067f},
-    {-35.355331f, -70.710678f, -61.23724f},
-    {-61.237236f, -70.710678f, -35.355335f},
-    {-70.71067f, -70.710678f, -0.000003f},
-    {-61.23724f, -70.710678f, 35.355331f},
-    {-35.355339f, -70.710678f, 61.23724f},
-    {-0.000002f, -70.710678f, 70.71067f},
-    {35.355335f, -70.710678f, 61.237244f},
-    {61.237244f, -70.710678f, 35.355339f},
-    {70.710678f, -70.710678f, 0.0f},
-    {80.010307f, -38.268341f, -46.193966f},
-    {46.193977f, -38.268341f, -80.0103f},
-    {0.000007f, -38.268341f, -92.387939f},
-    {-46.193966f, -38.268341f, -80.010307f},
-    {-80.0103f, -38.268341f, -46.193974f},
-    {-92.387939f, -38.268341f, -0.000004f},
-    {-80.010307f, -38.268341f, 46.193966f},
-    {-46.193977f, -38.268341f, 80.010307f},
-    {-0.000002f, -38.268341f, 92.387939f},
-    {46.193974f, -38.268341f, 80.010307f},
-    {80.010307f, -38.268341f, 46.193977f},
-    {92.387955f, -38.268341f, 0.0f},
-    {86.602531f, 0.0f, -49.999989f},
-    {50.0f, 0.0f, -86.602524f},
-    {0.000007f, 0.0f, -99.999992f},
-    {-49.999989f, 0.0f, -86.602531f},
-    {-86.602524f, 0.0f, -49.999996f},
-    {-99.999992f, 0.0f, -0.000005f},
-    {-86.602531f, 0.0f, 49.999989f},
-    {-50.0f, 0.0f, 86.602531f},
-    {-0.000003f, 0.0f, 99.999992f},
-    {49.999996f, 0.0f, 86.602531f},
-    {86.602531f, 0.0f, 50.0f},
-    {100.0f, 0.0f, 0.0f},
-    {80.010307f, 38.268341f, -46.193966f},
-    {46.193977f, 38.268341f, -80.0103f},
-    {0.000007f, 38.268341f, -92.387939f},
-    {-46.193966f, 38.268341f, -80.010307f},
-    {-80.0103f, 38.268341f, -46.193974f},
-    {-92.387939f, 38.268341f, -0.000004f},
-    {-80.010307f, 38.268341f, 46.193966f},
-    {-46.193977f, 38.268341f, 80.010307f},
-    {-0.000002f, 38.268341f, 92.387939f},
-    {46.193974f, 38.268341f, 80.010307f},
-    {80.010307f, 38.268341f, 46.193977f},
-    {92.387955f, 38.268341f, 0.0f},
-    {61.23724f, 70.710678f, -35.355331f},
-    {35.355339f, 70.710678f, -61.237236f},
-    {0.000005f, 70.710678f, -70.71067f},
-    {-35.355331f, 70.710678f, -61.23724f},
-    {-61.237236f, 70.710678f, -35.355335f},
-    {-70.71067f, 70.710678f, -0.000003f},
-    {-61.23724f, 70.710678f, 35.355331f},
-    {-35.355339f, 70.710678f, 61.23724f},
-    {-0.000002f, 70.710678f, 70.71067f},
-    {35.355335f, 70.710678f, 61.237244f},
-    {61.237244f, 70.710678f, 35.355339f},
-    {70.710678f, 70.710678f, 0.0f},
-    {33.141357f, 92.387955f, -19.134167f},
-    {19.134172f, 92.387955f, -33.141354f},
-    {0.000003f, 92.387955f, -38.268341f},
-    {-19.134167f, 92.387955f, -33.141357f},
-    {-33.141354f, 92.387955f, -19.134171f},
-    {-38.268341f, 92.387955f, -0.000002f},
-    {-33.141357f, 92.387955f, 19.134169f},
-    {-19.134172f, 92.387955f, 33.141357f},
-    {-0.000001f, 92.387955f, 38.268341f},
-    {19.134171f, 92.387955f, 33.141357f},
-    {33.141357f, 92.387955f, 19.134172f},
-    {38.268345f, 92.387955f, 0.0f},
-    {0.0f, -100.0f, 0.0f},
-    {0.0f, 100.0f, 0.0f},
-};
+#include "assets/l_bonbori2Pos__d_drawlist.h"
+
 #include "assets/l_bonbori2DL.h"
 
 /* 80082838-80082E44       .text draw__22dDlst_alphaModelData_cFPA4_f */
@@ -1081,17 +905,16 @@ dDlst_alphaModel_c::dDlst_alphaModel_c() {
 
 /* 80082E58-80082EFC       .text create__18dDlst_alphaModel_cFi */
 dDlst_alphaModel_c * dDlst_alphaModel_c::create(int num) {
-    dDlst_alphaModel_c * i_this = new dDlst_alphaModel_c();
-    if (i_this != NULL) {
+    dDlst_alphaModel_c * alphaModel = new dDlst_alphaModel_c();
+    if (alphaModel != NULL) {
         dDlst_alphaModelData_c * pData = new dDlst_alphaModelData_c[num];
         if (pData != NULL) {
-            i_this->mpData = pData;
-            i_this->mCapacity = num;
-            return i_this;
+            alphaModel->mpData = pData;
+            alphaModel->mCapacity = num;
+            return alphaModel;
         }
 
-        if (i_this != NULL)
-            delete i_this;
+        delete alphaModel;
     }
     return NULL;
 }
@@ -1144,16 +967,8 @@ BOOL dDlst_alphaModel_c::draw(Mtx mtx) {
     return TRUE;
 }
 
-Vec l_shadowVolPos[] = {
-    {-1.0f, -1.0f, 0.0f},
-    {-1.0f, -1.0f, -300.0f},
-    {-1.0f, 1.0f, 0.0f},
-    {-1.0f, 1.0f, -300.0f},
-    {1.0f, -1.0f, 0.0f},
-    {1.0f, -1.0f, -300.0f},
-    {1.0f, 1.0f, 0.0f},
-    {1.0f, 1.0f, -300.0f},
-};
+#include "assets/l_shadowVolPos__d_drawlist.h"
+
 #include "assets/l_shadowVolDL.h"
 #include "assets/l_shadowProjMat.h"
 #include "assets/l_shadowVolMat.h"
@@ -1161,22 +976,7 @@ Vec l_shadowVolPos[] = {
 #include "assets/l_frontMat.h"
 #include "assets/l_backSubMat.h"
 
-Vec l_simpleShadowPos[] = {
-    {0.0f, -1.0f, 0.0f},
-    {0.0f, 0.0f, 0.0f},
-    {1.0f, -1.0f, -1.0f},
-    {1.0f, 0.0f, -1.0f},
-    {-1.0f, -1.0f, -1.0f},
-    {-1.0f, 0.0f, -1.0f},
-    {-1.0f, -1.0f, 1.0f},
-    {-1.0f, 0.0f, 1.0f},
-    {1.0f, -1.0f, 1.0f},
-    {1.0f, 0.0f, 1.0f},
-    {-1.0f, 1.0f, -1.0f},
-    {1.0f, 1.0f, -1.0f},
-    {1.0f, 1.0f, 1.0f},
-    {-1.0f, 1.0f, 1.0f},
-};
+#include "assets/l_simpleShadowPos__d_drawlist.h"
 
 #include "assets/l_shadowVolumeDL.h"
 
@@ -1194,7 +994,7 @@ void dDlst_alphaModelPacket::draw() {
     GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, GX_TRUE, GX_TEVPREV);
     GXSetZCompLoc(GX_TRUE);
     GXSetZMode(GX_TRUE, GX_LEQUAL, GX_FALSE);
-    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRC_ALPHA, GX_BL_INV_SRC_ALPHA, GX_LO_CLEAR);
+    GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_CLEAR);
     GXSetAlphaCompare(GX_GREATER, 0, GX_AOP_OR, GX_GREATER, 0);
     GXSetFog(GX_FOG_NONE, 0.0f, 0.0f, 0.0f, 0.0f, g_clearColor);
     GXSetCullMode(GX_CULL_FRONT);
@@ -1459,7 +1259,7 @@ BOOL realPolygonCheck(cXyz* param_0, f32 casterRadius, f32 heightAgl, cXyz* ligh
     bbMax.z += casterRadius;
 
     mDoLib_clipper::changeFar(mDoLib_clipper::getFovyRate() * 3000.0f);
-    s32 clip = mDoLib_clipper::clip(j3dSys.getViewMtx(), &bbMax, &bbMin);
+    BOOL clip = mDoLib_clipper::clip(j3dSys.getViewMtx(), &bbMax, &bbMin);
     mDoLib_clipper::resetFar();
     if (clip) {
         return FALSE;
@@ -1503,13 +1303,12 @@ u8 setShadowRealMtx(Mtx viewMtx, Mtx renderProjMtx, Mtx receiverProjMtx, cXyz* l
         lightVec.z *= tmp;
     }
 
-    f32 lightDist = std::sqrtf(lightVec.abs2());
+    f32 lightDist = lightVec.abs();
     if (lightDist != 0.0f) {
         f32 tmp3 = (lightVec.y / lightDist);
         if (tmp3 < 1.5f) {
             lightVec.y = 1.5f * lightDist;
-            lightDist = lightVec.abs2();
-            lightDist = std::sqrtf(lightDist);
+            lightDist = lightVec.abs();
         }
         lightDist = (casterSize * 0.5f) / lightDist;
     }
@@ -1556,17 +1355,17 @@ u32 dDlst_shadowReal_c::set(u32 key, s8 shouldFade, J3DModel* model, cXyz* pos, 
         mModelNum = 0;
     }
 
-    J3DDrawBuffer* buffer0 = j3dSys.getDrawBuffer(0);
-    J3DDrawBuffer* buffer1 = j3dSys.getDrawBuffer(1);
+    J3DDrawBuffer* buffer0 = j3dSys.getDrawBuffer(J3DSysDrawBuf_Opa);
+    J3DDrawBuffer* buffer1 = j3dSys.getDrawBuffer(J3DSysDrawBuf_Xlu);
     j3dSys.setViewMtx(mViewMtx);
-    j3dSys.setDrawBuffer(mpDrawBuffer, 0);
-    j3dSys.setDrawBuffer(mpDrawBuffer, 1);
+    j3dSys.setDrawBuffer(mpDrawBuffer, J3DSysDrawBuf_Opa);
+    j3dSys.setDrawBuffer(mpDrawBuffer, J3DSysDrawBuf_Xlu);
     model->entry();
     model->lock();
     model->viewCalc();
     j3dSys.setViewMtx(dComIfGd_getView()->mViewMtx);
-    j3dSys.setDrawBuffer(buffer0, 0);
-    j3dSys.setDrawBuffer(buffer1, 1);
+    j3dSys.setDrawBuffer(buffer0, J3DSysDrawBuf_Opa);
+    j3dSys.setDrawBuffer(buffer1, J3DSysDrawBuf_Xlu);
     return mKey;
 }
 
@@ -1745,7 +1544,7 @@ void dDlst_shadowControl_c::draw(Mtx drawMtx) {
 #endif
     dKy_GxFog_set();
     GXSetChanCtrl(GX_ALPHA0, GX_FALSE, GX_SRC_REG, GX_SRC_REG, 0, GX_DF_NONE, GX_AF_NONE);
-    GXSetChanMatColor(GX_ALPHA0, (GXColor){ 0x00, 0x00, 0x00, 0x20 });
+    GXSetChanMatColor(GX_ALPHA0, COMPOUND_LITERAL(GXColor){ 0x00, 0x00, 0x00, 0x20 });
     GXSetArray(GX_VA_POS, l_shadowVolPos, sizeof(*l_shadowVolPos));
     GXSetTexCoordGen(GX_TEXCOORD0, GX_TG_MTX3x4, GX_TG_POS, GX_TEXMTX0);
     GXSetNumTevStages(1);
@@ -1910,7 +1709,7 @@ void dDlst_mirrorPacket::draw() {
 /* 800855B4-80085624       .text init__18dDlst_mirrorPacketFP7ResTIMG */
 void dDlst_mirrorPacket::init(ResTIMG* pImg) {
     if (pImg == NULL)
-        pImg = (ResTIMG*) dComIfG_getObjectRes("Always", ALWAYS_BTI_SHMREF);
+        pImg = (ResTIMG*) dComIfG_getObjectRes("Always", dRes_INDEX_ALWAYS_BTI_SHMREF_e);
 
     mDoLib_setResTimgObj(pImg, &mTexObj, 0, NULL);
 }
@@ -2003,7 +1802,7 @@ void dDlst_alphaVolPacket::draw() {
     GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
     GXClearVtxDesc();
     GXSetVtxDesc(GX_VA_POS, GX_INDEX8);
-    GXSetArray(GX_VA_POS, (void*)l_simpleShadowPos, sizeof(*l_simpleShadowPos));
+    GXSetArray(GX_VA_POS, l_simpleShadowPos, sizeof(*l_simpleShadowPos));
     GXLoadPosMtxImm(mtx, GX_PNMTX0);
     GXSetCurrentMtx(GX_PNMTX0);
     GXCallDisplayList(l_frontMat, 0x40);
@@ -2024,7 +1823,7 @@ void dDlst_alphaInvVolPacket::draw() {
     GXSetVtxAttrFmt(GX_VTXFMT0, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
     GXClearVtxDesc();
     GXSetVtxDesc(GX_VA_POS, GX_INDEX8);
-    GXSetArray(GX_VA_POS, (void*)l_simpleShadowPos, sizeof(*l_simpleShadowPos));
+    GXSetArray(GX_VA_POS, l_simpleShadowPos, sizeof(*l_simpleShadowPos));
     GXLoadPosMtxImm(mtx, GX_PNMTX0);
     GXSetCurrentMtx(GX_PNMTX0);
     GXSetTevColor(GX_TEVREG0, g_whiteColor);
@@ -2149,10 +1948,8 @@ dDlst_list_c::~dDlst_list_c() {
     delete mpOpaListInvisible;
     delete mpXluListInvisible;
     delete mpOpaList2D;
-    if (mpAlphaModel != NULL)
-        delete mpAlphaModel;
-    if (mpSpotModel != NULL)
-        delete mpSpotModel;
+    delete mpAlphaModel;
+    delete mpSpotModel;
 }
 
 /* 80086368-80086490       .text reset__12dDlst_list_cFv */
@@ -2278,7 +2075,7 @@ void dDlst_texSpecmapST(const cXyz* pos, const dKy_tevstr_c* tevStr, J3DModelDat
 
     f32 inv = 1.0f / scale;
     camera_class * camera = dCam_getCamera();
-    cXyz lookDir = *pos - camera->mLookat.mEye;
+    cXyz lookDir = *pos - camera->view.mLookat.mEye;
     cXyz refl;
     cXyz lightDir;
 

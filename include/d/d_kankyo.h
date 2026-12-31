@@ -3,7 +3,7 @@
 
 #include "JSystem/J3DGraphBase/J3DTevs.h"
 #include "SSystem/SComponent/c_xyz.h"
-#include "dolphin/gx/GX.h"
+#include "dolphin/gx.h"
 #include "f_pc/f_pc_base.h"
 #include "global.h"
 
@@ -38,7 +38,7 @@ struct WIND_INFLUENCE {
     /* 0x20 */ f32 field_0x20;
     /* 0x24 */ s32 mRegistIdx;
     /* 0x28 */ u8 mbConstant;
-};
+};  // Size: 0x2C
 
 struct WIND_INF_ENTITY {
     /* 0x00 */ u8 mbInUse;
@@ -50,17 +50,17 @@ struct WIND_INF_ENTITY {
 
 struct GB_WIND_INFLUENCE {
     /* 0x00 */ cXyz mWindVec;
-    /* 0x04 */ cXyz* mpWindVecOverride;
-    /* 0x08 */ cXyz field_0x8;
-    /* 0x14 */ f32 mWindPower;
-    /* 0x18 */ f32 mWindStrengthOverride;
-    /* 0x1C */ f32 mCustomWindPower;
-    /* 0x20 */ s16 mTactWindAngleX;
-    /* 0x22 */ s16 mTactWindAngleY;
-    /* 0x24 */ s16 mEvtWindAngleX;
-    /* 0x26 */ s16 mEvtWindAngleY;
-    /* 0x28 */ u8 mTactWindAngleFlags;
-    /* 0x2E */ u8 mEvtWindSet;
+    /* 0x0C */ cXyz* mpWindVecOverride;
+    /* 0x10 */ cXyz field_0x8;
+    /* 0x1C */ f32 mWindPower;
+    /* 0x20 */ f32 mWindStrengthOverride;
+    /* 0x24 */ f32 mCustomWindPower;
+    /* 0x28 */ s16 mTactWindAngleX;
+    /* 0x2A */ s16 mTactWindAngleY;
+    /* 0x2C */ s16 mEvtWindAngleX;
+    /* 0x2E */ s16 mEvtWindAngleY;
+    /* 0x30 */ u8 mTactWindAngleFlags;
+    /* 0x31 */ u8 mEvtWindSet;
 };
 
 struct EF_THUNDER {
@@ -466,5 +466,7 @@ BOOL dKy_daynighttact_stop_chk();
 void dKy_contrast_flg_set(u8);
 u8 dKy_contrast_flg_get();
 BOOL dKyr_player_overhead_bg_chk();
+void dKy_usonami_set(f32 param_0);
+GXColorS10* dKy_Get_DifCol();
 
 #endif /* D_KANKYO_D_KANKYO_H */

@@ -6,8 +6,18 @@
 #include "d/dolzel_rel.h" // IWYU pragma: keep
 #include "d/actor/d_a_tag_so.h"
 #include "d/d_lib.h"
-#include "d/d_procname.h"
-#include "d/d_priority.h"
+
+class daTag_So_HIO_c {
+public:
+    daTag_So_HIO_c();
+    virtual ~daTag_So_HIO_c() {}
+
+public:
+    /* 0x00 */ //vtable
+    /* 0x04 */ s8 mNo;
+    /* 0x05 */ u8 m05;
+    /* 0x06 */ u8 m06[0x0F-0x06];
+};
 
 /* 000000EC-0000010C       .text __ct__14daTag_So_HIO_cFv */
 daTag_So_HIO_c::daTag_So_HIO_c() {
@@ -26,8 +36,8 @@ bool daTag_So_c::_execute() {
 void daTag_So_c::debugDraw() {  
     cXyz actorPos = current.pos;
     actorPos.y += 20.0f;
-    if (m298 == 1)
-        dLib_debugDrawFan(actorPos, shape_angle.y, 0x3500, mRadius, (GXColor){0xFF, 0x00, 0x00, 0x80});
+    if (mType == 1)
+        dLib_debugDrawFan(actorPos, shape_angle.y, 0x3500, mJumpRange, COMPOUND_LITERAL(GXColor){0xFF, 0x00, 0x00, 0x80});
 }
 
 /* 0000018C-000001C4       .text _draw__10daTag_So_cFv */
@@ -43,20 +53,20 @@ void daTag_So_c::getArg() {
     s32 paramRadius;
     
     param = fopAcM_GetParam(this);
-    m290 = fopAcM_GetParamBit(param, 0, 8);
+    mRndNum = fopAcM_GetParamBit(param, 0, 8);
     paramRadius = fopAcM_GetParamBit(param, 8, 8);
-    m298 = fopAcM_GetParamBit(param, 16, 8);
+    mType = fopAcM_GetParamBit(param, 16, 8);
     if (paramRadius == 0xff) {
-        mRadius = 1600.0f;
+        mJumpRange = 1600.0f;
     }
     else {
-        mRadius = paramRadius * 100;
+        mJumpRange = paramRadius * 100;
     }
 }
 
 /* 00000224-0000027C       .text _create__10daTag_So_cFv */
 cPhs_State daTag_So_c::_create() {
-    fopAcM_SetupActor(this, daTag_So_c);
+    fopAcM_ct(this, daTag_So_c);
     getArg();
     return cPhs_COMPLEATE_e;
 }
@@ -100,18 +110,18 @@ static actor_method_class daTag_SoMethodTable = {
 };
 
 actor_process_profile_definition g_profile_TAG_SO = {
-    /* LayerID      */ fpcLy_CURRENT_e,
-    /* ListID       */ 0x0002,
-    /* ListPrio     */ fpcPi_CURRENT_e,
-    /* ProcName     */ PROC_TAG_SO,
+    /* Layer ID     */ fpcLy_CURRENT_e,
+    /* List ID      */ 0x0002,
+    /* List Prio    */ fpcPi_CURRENT_e,
+    /* Proc Name    */ fpcNm_TAG_SO_e,
     /* Proc SubMtd  */ &g_fpcLf_Method.base,
     /* Size         */ sizeof(daTag_So_c),
-    /* SizeOther    */ 0,
+    /* Size Other   */ 0,
     /* Parameters   */ 0,
     /* Leaf SubMtd  */ &g_fopAc_Method.base,
-    /* Priority     */ PRIO_TAG_SO,
+    /* Draw Prio    */ fpcDwPi_TAG_SO_e,
     /* Actor SubMtd */ &daTag_SoMethodTable,
     /* Status       */ fopAcStts_UNK40000_e,
     /* Group        */ fopAc_ACTOR_e,
-    /* CullType     */ fopAc_CULLBOX_4_e,
+    /* Cull Type    */ fopAc_CULLBOX_4_e,
 };

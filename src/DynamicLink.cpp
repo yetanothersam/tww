@@ -50,7 +50,7 @@ DynamicModuleControlBase::DynamicModuleControlBase() {
 }
 
 BOOL DynamicModuleControlBase::link() {
-#if VERSION != VERSION_DEMO
+#if VERSION > VERSION_DEMO
     OSThread* thread = OSGetCurrentThread();
     if (thread != &mainThread) {
         OSReport_Error("DynamicModuleControlBase::link not mainthread %08x\n", thread);
@@ -70,7 +70,7 @@ BOOL DynamicModuleControlBase::link() {
         }
 #endif
     }
-#if VERSION != VERSION_DEMO
+#if VERSION > VERSION_DEMO
     JUT_ASSERT(100, mLinkCount < 65535);
 #endif
 #if VERSION == VERSION_DEMO
@@ -84,7 +84,7 @@ BOOL DynamicModuleControlBase::link() {
 }
 
 BOOL DynamicModuleControlBase::unlink() {
-#if VERSION != VERSION_DEMO
+#if VERSION > VERSION_DEMO
     OSThread* thread = OSGetCurrentThread();
     if (thread != &mainThread) {
         OSReport_Error("DynamicModuleControlBase::unlink not mainthread %08x\n", thread);
@@ -147,7 +147,7 @@ void DynamicModuleControlBase::dump() {
                 JUTReportConsole_f("%3d%3d ???? ????? %-4s %s\n", doLinkCount, linkCount, type,
                                    name);
             }
-#if VERSION != VERSION_DEMO
+#if VERSION > VERSION_DEMO
             current->dump2();
 #endif
         }
@@ -162,7 +162,7 @@ DynamicModuleControl::DynamicModuleControl(char const* name) {
     unk_24 = 0;
     mName = name;
     mResourceType = 0;
-#if VERSION != VERSION_DEMO
+#if VERSION > VERSION_DEMO
     unk_33 = 0;
     mChecksum = 0;
     mSize = 0;
@@ -182,8 +182,7 @@ static const char* unusedString3 = "\n";
 JKRArchive* DynamicModuleControl::mountCallback(void* param_0) {
     JKRExpHeap* heap = mDoExt_getArchiveHeap();
     sFileCache = JKRFileCache::mount("/rels", heap, NULL);
-    sArchive = JKRArchive::mount("RELS.arc", JKRArchive::MOUNT_COMP, heap,
-                                 JKRArchive::MOUNT_DIRECTION_HEAD);
+    sArchive = JKRMountArchive("RELS.arc", JKRArchive::MOUNT_COMP, heap, JKRArchive::MOUNT_DIRECTION_HEAD);
     if (sArchive == NULL) {
         // "Mount failure, but if the archive isn't created, it was too slow %s\n"
         OSReport_Error("マウント失敗ですが単にアーカイブを作ってないだけなら遅いだけです %s\n",
@@ -192,8 +191,8 @@ JKRArchive* DynamicModuleControl::mountCallback(void* param_0) {
     return sArchive;
 }
 
-void DynamicModuleControl::mountCreate() {
-    mDoDvdThd_callback_c::create((mDoDvdThd_callback_func)DynamicModuleControl::mountCallback, NULL);
+mDoDvdThd_callback_c* DynamicModuleControl::mountCreate() {
+    return mDoDvdThd_callback_c::create((mDoDvdThd_callback_func)DynamicModuleControl::mountCallback, NULL);
 }
 
 bool DynamicModuleControl::initialize() {
@@ -380,7 +379,7 @@ BOOL DynamicModuleControl::do_load_async() {
 bool DynamicModuleControl::do_unload() {
     if (mModule != NULL) {
 #if VERSION == VERSION_DEMO
-        JKRFileLoader::removeResource(mModule, NULL);
+        JKRRemoveResource(mModule, NULL);
 #else
         JKRFree(mModule);
 #endif
@@ -389,7 +388,7 @@ bool DynamicModuleControl::do_unload() {
     return true;
 }
 
-#if VERSION != VERSION_DEMO
+#if VERSION > VERSION_DEMO
 void DynamicModuleControl::dump2() {
     if (mModule != NULL) {
         OSSectionInfo* section = (OSSectionInfo*)mModule->info.sectionInfoOffset;
@@ -407,7 +406,7 @@ BOOL DynamicModuleControl::do_link() {
     }
     if (mModule != NULL) {
         JUT_ASSERT(DEMO_SELECT(501, 613), mModule->info.sectionInfoOffset < 0x80000000);
-#if VERSION != VERSION_DEMO
+#if VERSION > VERSION_DEMO
         JUT_ASSERT(615, (u32)mModule + mModule->fixSize < 0x82000000);
 #endif
         OSGetTime();
@@ -488,7 +487,7 @@ BOOL DynamicModuleControl::do_link() {
     }
 
 error:
-#if VERSION != VERSION_DEMO
+#if VERSION > VERSION_DEMO
     unk_33 = 0;
 #endif
     if (mBss != NULL) {
@@ -497,7 +496,7 @@ error:
     }
     if (mModule != NULL) {
 #if VERSION == VERSION_DEMO
-        JKRFileLoader::removeResource(mModule, NULL);
+        JKRRemoveResource(mModule, NULL);
 #else
         JKRHeap::free(mModule, NULL);
 #endif

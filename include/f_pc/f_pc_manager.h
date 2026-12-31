@@ -18,8 +18,14 @@ typedef int (*fpcM_DrawIteraterFunc)(void*, void*);
 inline fpc_ProcID fpcM_GetID(void* pProc) {
     return pProc != NULL ? ((base_process_class*)pProc)->mBsPcId : fpcM_ERROR_PROCESS_ID_e;
 }
+inline BOOL fpcM_IsErrorID(fpc_ProcID id) {
+    return id == fpcM_ERROR_PROCESS_ID_e ? TRUE : FALSE;
+}
 inline s16 fpcM_GetName(void* pProc) {
     return ((base_process_class*)pProc)->mProcName;
+}
+inline process_node_class* fpcM_Layer(void* pProc) {
+    return ((base_process_class*)pProc)->mLyTg.mpLayer->mpPcNode;
 }
 inline u32 fpcM_GetParam(void* pProc) {
     return ((base_process_class*)pProc)->mParameters;
@@ -73,7 +79,11 @@ inline void* fpcM_LyJudge(process_node_class* i_node, fpcLyIt_JudgeFunc i_func, 
     return fpcLyIt_Judge(&i_node->mLayer, i_func, i_data);
 }
 
-inline s8 fpcM_CreateResult(void* pProc) {
+inline base_process_class* fpcM_Search(fpcLyIt_JudgeFunc i_func, void* i_data) {
+    return fpcEx_Search(i_func, i_data);
+}
+
+inline int fpcM_CreateResult(void* pProc) {
     return ((base_process_class*)pProc)->mCreateResult;
 }
 

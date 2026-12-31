@@ -113,13 +113,13 @@ int g_fopAc_type;
 u32 fopAc_ac_c::stopStatus;
 
 /* 80023514-80023540       .text fopAc_IsActor__FPv */
-s32 fopAc_IsActor(void* pProc) {
+BOOL fopAc_IsActor(void* pProc) {
     int actor_type = ((fopAc_ac_c*)pProc)->actor_type;
     return fpcBs_Is_JustOfType(g_fopAc_type, actor_type);
 }
 
 /* 80023540-8002362C       .text fopAc_Draw__FPv */
-s32 fopAc_Draw(void* pProc) {
+BOOL fopAc_Draw(void* pProc) {
     fopAc_ac_c * actor = (fopAc_ac_c *)pProc;
     BOOL ret = TRUE;
 

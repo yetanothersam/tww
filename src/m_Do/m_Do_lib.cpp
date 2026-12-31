@@ -3,13 +3,14 @@
 // Translation Unit: m_Do_lib.cpp
 //
 
+#include "m_Do/machine.h" // IWYU pragma: keep
 #include "m_Do/m_Do_lib.h"
 #include "m_Do/m_Do_mtx.h"
 #include "d/d_com_inf_game.h"
 #include "JSystem/JMath/JMATrigonometric.h"
 #include "JSystem/JUtility/JUTAssert.h"
 #include "JSystem/JUtility/JUTTexture.h"
-#include "dolphin/gx/GX.h"
+#include "dolphin/gx.h"
 
 /* 80017530-800176BC       .text mDoLib_setResTimgObj__FP7ResTIMGP9_GXTexObjUlP10_GXTlutObj */
 u32 mDoLib_setResTimgObj(ResTIMG* i_img, GXTexObj* o_texObj, u32 i_tlut_name, GXTlutObj * o_tlutObj) {
@@ -43,7 +44,7 @@ void mDoLib_clipper::setup(f32 fovY, f32 aspect, f32 n, f32 f) {
     mSystemFar = f;
     mClipper.calcViewFrustum();
 
-    s16 ang = (s16)(fovY * 182.04445f);
+    s16 ang = DEG2S(fovY);
     mFovyRate = JMASCos(ang) / JMASSin(ang);
 }
 

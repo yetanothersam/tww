@@ -2,13 +2,13 @@
 #define D_KANKYO_D_KANKYO_RAIN_H
 
 #include "dolphin/types.h"
-#include "dolphin/gx/GX.h"
+#include "dolphin/gx.h"
 
 struct DOUBLE_POS {
     f64 x, y, z;
 };
 
-class cXyz;
+struct cXyz;
 
 void dKyr_drawSun(Mtx, cXyz*, GXColor&, u8**);
 void dKyr_drawLenzflare(Mtx, cXyz*, GXColor&, u8**);
@@ -45,5 +45,6 @@ void wave_move();
 void dKyr_get_vectle_calc(cXyz*, cXyz*, cXyz*);
 BOOL dKyr_poison_live_check();
 BOOL dKyr_moon_arrival_check();
+void dKyr_kazanbai_tamari_move();
 
 #endif /* D_KANKYO_D_KANKYO_RAIN_H */

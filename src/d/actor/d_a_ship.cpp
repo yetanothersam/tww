@@ -5,8 +5,6 @@
 
 #include "d/dolzel_rel.h" // IWYU pragma: keep
 #include "d/actor/d_a_ship.h"
-#include "d/d_procname.h"
-#include "d/d_priority.h"
 #include "d/d_com_inf_game.h"
 #include "d/d_s_play.h" // IWYU pragma: keep
 #include "m_Do/m_Do_mtx.h"
@@ -23,7 +21,7 @@
 #include "SSystem/SComponent/c_counter.h"
 #include "d/actor/d_a_bomb.h"
 #include "d/actor/d_a_grid.h"
-#include "d/res/res_ship.h"
+#include "res/Object/Ship.h"
 
 static char l_arcName[] = "Ship";
 static Vec l_cannon_top = {85.0f, 0.0f, 10.0f};
@@ -112,13 +110,13 @@ static cXyz l_rope_base_vec(0.0f, -10.0f, 0.0f);
 BOOL daShip_c::bodyJointCallBack(int jno) {
     J3DModel *pModel = mpBodyAnm->getModel();
     
-    if ((jno == 10) || (jno == 5)) {
+    if ((jno == FN_BODY_JNT_J_FN_STEER1_e) || (jno == FN_BODY_JNT_J_FN_KAJI_e)) {
         mDoMtx_stack_c::ZrotS(m0366);
     }
-    else if (jno == 7) {
+    else if (jno == FN_BODY_JNT_J_FN_SAIL1_e) {
         mDoMtx_stack_c::ZrotS(-mSailAngle);
     }
-    else if (jno == 6) {
+    else if (jno == FN_BODY_JNT_J_FN_MAST_e) {
         mDoMtx_stack_c::ZrotS(0xC000);
         mDoMtx_stack_c::revConcat(pModel->getAnmMtx(jno));
         mpSalvageArmModel->setBaseTRMtx(mDoMtx_stack_c::get());
@@ -148,7 +146,7 @@ static BOOL daShip_bodyJointCallBack(J3DNode* node, int calcTiming) {
 
 /* 00000284-0000033C       .text cannonJointCallBack__8daShip_cFi */
 BOOL daShip_c::cannonJointCallBack(int jno) {
-    if (jno == 1) {
+    if (jno == VFNCN_JNT_CANON1_e) {
         mDoMtx_stack_c::XrotS(m0394);
     }
     else {
@@ -175,8 +173,8 @@ static BOOL daShip_cannonJointCallBack(J3DNode* node, int calcTiming) {
 /* 00000380-00000414       .text craneJointCallBack__8daShip_cFv */
 BOOL daShip_c::craneJointCallBack() {
     mDoMtx_stack_c::ZrotS(-(m0398 + m039C));
-    mDoMtx_stack_c::revConcat(mpSalvageArmModel->getAnmMtx(1));
-    mpSalvageArmModel->setAnmMtx(1, mDoMtx_stack_c::get());
+    mDoMtx_stack_c::revConcat(mpSalvageArmModel->getAnmMtx(VFNCR_JNT_V_CRANE_ROTATION_e));
+    mpSalvageArmModel->setAnmMtx(VFNCR_JNT_V_CRANE_ROTATION_e, mDoMtx_stack_c::get());
     cMtx_copy(mDoMtx_stack_c::get(), J3DSys::mCurrentMtx);
     return TRUE;
 }
@@ -215,19 +213,18 @@ static BOOL daShip_headJointCallBack0(J3DNode* node, int calcTiming) {
 /* 000004B0-000005E4       .text headJointCallBack1__8daShip_cFi */
 BOOL daShip_c::headJointCallBack1(int jno) {    
     MtxP jointAnmMtx = mpHeadAnm->getModel()->getAnmMtx(jno);
-    float fVar1 = jointAnmMtx[0][3];
-    float fVar2 = jointAnmMtx[1][3];
-    float fVar3 = jointAnmMtx[2][3];
+    Vec pos;
+    mDoMtx_multVecZero(jointAnmMtx, &pos);
     
-    short sVar5 = shape_angle.y + m03A2 * (jno + -2);
-    mDoMtx_stack_c::YrotS(sVar5);
+    s16 angleY = shape_angle.y + m03A2 * (jno + -2);
+    mDoMtx_stack_c::YrotS(angleY);
     mDoMtx_stack_c::ZXYrotM(m03A0, m03A2, 0);
-    mDoMtx_stack_c::YrotM(-sVar5);
+    mDoMtx_stack_c::YrotM(-angleY);
     mDoMtx_stack_c::concat(mpHeadAnm->getModel()->getAnmMtx(jno));
     
-    mDoMtx_stack_c::get()[0][3] = fVar1;
-    mDoMtx_stack_c::get()[1][3] = fVar2;
-    mDoMtx_stack_c::get()[2][3] = fVar3;
+    mDoMtx_stack_c::get()[0][3] = pos.x;
+    mDoMtx_stack_c::get()[1][3] = pos.y;
+    mDoMtx_stack_c::get()[2][3] = pos.z;
 
     mpHeadAnm->getModel()->setAnmMtx(jno, mDoMtx_stack_c::get());
     cMtx_copy(mDoMtx_stack_c::get(), J3DSys::mCurrentMtx);
@@ -249,12 +246,12 @@ static BOOL daShip_headJointCallBack1(J3DNode* node, int calcTiming) {
 /* 00000628-00000AD8       .text draw__8daShip_cFv */
 BOOL daShip_c::draw() {
     static GXColor rope_color = {0xC8, 0x96, 0x32, 0xFF};
-    J3DModel* model = mpBodyAnm->getModel();
-    J3DModel* model_00 = mpHeadAnm->getModel();
+    J3DModel* bodyModel = mpBodyAnm->getModel();
+    J3DModel* headModel = mpHeadAnm->getModel();
 
     g_env_light.settingTevStruct(TEV_TYPE_ACTOR, &current.pos, &tevStr);
-    g_env_light.setLightTevColorType(model, &tevStr);
-    g_env_light.setLightTevColorType(model_00, &tevStr);
+    g_env_light.setLightTevColorType(bodyModel, &tevStr);
+    g_env_light.setLightTevColorType(headModel, &tevStr);
 
     dComIfGd_setListP1();
     
@@ -264,6 +261,7 @@ BOOL daShip_c::draw() {
         
         cXyz local_5c(current.pos.x, current.pos.y + m03D8 + 5.0f, current.pos.z);
         
+        // Fakematch, causes regalloc for demo
         f32 x = local_5c.x;
         f32 y = local_5c.y;
         f32 z = local_5c.z;
@@ -279,16 +277,24 @@ BOOL daShip_c::draw() {
         mDoMtx_stack_c::concat(MStack_50);
         mDoMtx_stack_c::revConcat(m02A8);
         m02A0->setEffectMtx(mDoMtx_stack_c::get());
-        m02A4->setTranslationX(m03D4);
+        m02A4->mSRT.mTranslationX = m03D4;
     }
 
-    if (!dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e) || dComIfGp_getAttention().Lockon() || daPy_getPlayerLinkActorClass()->getBodyAngleX() > -0x1000) {
-        mDoExt_modelEntryDL(model);
+    if (
+        !dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e) ||
+        dComIfGp_getAttention().Lockon() ||
+        daPy_getPlayerLinkActorClass()->getBodyAngleX() > -0x1000
+    ) {
+        mDoExt_modelEntryDL(bodyModel);
     }
 
-    if (!dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e) || daPy_getPlayerLinkActorClass()->checkNoControll() || !dComIfGp_checkCameraAttentionStatus(0, 0x22)) {
+    if (
+        !dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e) ||
+        daPy_getPlayerLinkActorClass()->checkNoControll() ||
+        !dComIfGp_checkCameraAttentionStatus(0, dCamAttnStts_SUBJECT_e | dCamAttnStts_00000020_e)
+    ) {
         offStateFlg(daSFLG_HEAD_NO_DRAW_e);
-        mDoExt_modelEntryDL(model_00);
+        mDoExt_modelEntryDL(headModel);
     }
     else {
         onStateFlg(daSFLG_HEAD_NO_DRAW_e);
@@ -311,12 +317,11 @@ BOOL daShip_c::draw() {
 
     dComIfGd_setList();
 
-    mShadowId = dComIfGd_setShadow(mShadowId, 0, model, &current.pos, 1500.0f, 250.0f,
-                                         current.pos.y, mAcch.GetGroundH(), mAcch.m_gnd, 
-                                         &tevStr, 0, 1.0f, dDlst_shadowControl_c::getSimpleTex());
-                                         
+    mShadowId = dComIfGd_setShadow(mShadowId, 0, bodyModel, &current.pos, 1500.0f, 250.0f,
+                                   current.pos.y, mAcch.GetGroundH(), mAcch.m_gnd, &tevStr);
+
     if (mShadowId != 0) {
-        dComIfGd_addRealShadow(mShadowId, model_00);
+        dComIfGd_addRealShadow(mShadowId, headModel);
         if (mPart == PART_CANNON_e) {
             dComIfGd_addRealShadow(mShadowId, mpCannonModel);
         }
@@ -338,19 +343,19 @@ BOOL daShip_c::checkForceMessage() {
     if (dComIfGs_isGetItem(1, 0) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_0908)) {
         mNextMessageNo = 0x5E0;
     }
-    else if (dComIfGs_isSymbol(1) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A80)) {
+    else if (dComIfGs_isSymbol(dSymbol_DIN_e) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A80)) {
         mNextMessageNo = 0x5EC;
     }
-    else if (dComIfGs_isSymbol(2) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A08)) {
+    else if (dComIfGs_isSymbol(dSymbol_FARORE_e) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A08)) {
         mNextMessageNo = 0x5F6;
     }
     else if (dComIfGs_isEventBit(dSv_event_flag_c::ENDLESS_NIGHT) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A01)) {
         mNextMessageNo = 0x607;
     }
-    else if (dComIfGs_checkGetItem(dItem_BOMB_BAG_e) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_1F02)) {
+    else if (dComIfGs_checkGetItem(dItemNo_BOMB_BAG_e) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_1F02)) {
         mNextMessageNo = 0x624;
     }
-    else if (dComIfGs_isSymbol(0) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_2F20)) {
+    else if (dComIfGs_isSymbol(dSymbol_NAYRU_e) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_2F20)) {
         mNextMessageNo = 0xD5A;
     }
     else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_2D10) && !daPy_getPlayerActorClass()->checkMasterSwordEquip()) {
@@ -359,7 +364,7 @@ BOOL daShip_c::checkForceMessage() {
     else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_3E01) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_3F80)) {
         mNextMessageNo = 0x1688;
     }
-    else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_2D02) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_3201)) {
+    else if (dComIfGs_isEventBit(dSv_event_flag_c::ZELDA_AWAKENED) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_3201)) {
         mNextMessageNo = 0x1645;
     }
     else {
@@ -380,7 +385,7 @@ void daShip_c::setInitMessage() {
         return;
     }
 #if VERSION > VERSION_DEMO
-    else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_2110) && !dComIfGs_checkGetItem(dItem_BOMB_BAG_e)) {
+    else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_2110) && !dComIfGs_checkGetItem(dItemNo_BOMB_BAG_e)) {
         mNextMessageNo = 0x623;
     }
 #endif
@@ -441,7 +446,7 @@ void daShip_c::setInitMessage() {
         mNextMessageNo = 0xd6f;
     }
     else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_3A02)) {
-        if (dComIfGs_isTact(4)) {
+        if (dComIfGs_isTact(mDoAud_MELODY_WIND_GODS_ARIA_e)) {
             mNextMessageNo = 0xd6e;
         }
         else {
@@ -454,7 +459,7 @@ void daShip_c::setInitMessage() {
     else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_1620)) {
         mNextMessageNo = 0xd6b;
     }
-    else if (dComIfGs_isTact(3) || dComIfGs_isTact(4)) {
+    else if (dComIfGs_isTact(mDoAud_MELODY_EARTH_GODS_LYRIC_e) || dComIfGs_isTact(mDoAud_MELODY_WIND_GODS_ARIA_e)) {
         mNextMessageNo = 0xd6a;
     }
     else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_3910)) {
@@ -488,7 +493,7 @@ void daShip_c::setInitMessage() {
     else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_2F20)) {
         mNextMessageNo = 0xd62;
     }
-    else if (dComIfGs_isSymbol(0)) {
+    else if (dComIfGs_isSymbol(dSymbol_NAYRU_e)) {
         mNextMessageNo = 0xd5a;
     }
     else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_1940)) {
@@ -498,13 +503,11 @@ void daShip_c::setInitMessage() {
         if (!dComIfGs_isEventBit(dSv_event_flag_c::UNK_3E01)) {
             mNextMessageNo = 0x1687;
         }
+        else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_3F80)) {
+            mNextMessageNo = 0x1689;
+        }
         else {
-            if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_3F80)) {
-                mNextMessageNo = 0x1689;
-            }
-            else {
-                mNextMessageNo = 0x1688;
-            }
+            mNextMessageNo = 0x1688;
         }
     }
     else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_1F02)) {
@@ -514,53 +517,46 @@ void daShip_c::setInitMessage() {
         if (!dComIfGs_isEventBit(dSv_event_flag_c::UNK_2110)) {
             mNextMessageNo = 0x621;
         }
+        else if (dComIfGs_checkGetItem(dItemNo_BOMB_BAG_e)) {
+            mNextMessageNo = 0x624;
+        }
         else {
-            if (dComIfGs_checkGetItem(dItem_BOMB_BAG_e)) {
-                mNextMessageNo = 0x624;
-            }
-            else {
-                mNextMessageNo = 0x623;
-            }
+            mNextMessageNo = 0x623;
         }
     }
     else if (dComIfGs_isEventBit(dSv_event_flag_c::ENDLESS_NIGHT)) {
         if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_2A01)) {
             mNextMessageNo = 0xd5f;
         }
+        else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A01)) {
+            mNextMessageNo = 0x608;
+        }
         else {
-            if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A01)) {
-                mNextMessageNo = 0x608;
-            }
-            else {
-                mNextMessageNo = 0x607;
-            }
+            mNextMessageNo = 0x607;
         }
     }
     else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A08)) {
         if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_2A02)) {
             mNextMessageNo = 0xd5e;
         }
+        else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A04)) {
+            mNextMessageNo = 0x5f9;
+        }
         else {
-            if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A04)) {
-                mNextMessageNo = 0x5f9;
-            }
-            else {
-                mNextMessageNo = 0x5f8;
-            }
+            mNextMessageNo = 0x5f8;
         }
     }
     else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A20)) {
-        if (dComIfGs_isSymbol(2)) {
+        if (dComIfGs_isSymbol(dSymbol_FARORE_e)) {
             mNextMessageNo = 0x5f6;
         }
-        else {
-            if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_2B80)) {
-                mNextMessageNo = 0x5f5;
-            }
-            else {
-                mNextMessageNo = 0x5f4;
-            }
+        else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_2B80)) {
+            mNextMessageNo = 0x5f5;
         }
+        else {
+            mNextMessageNo = 0x5f4;
+        }
+        
     }
     else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A80)) {
         if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_1980)) {
@@ -577,167 +573,157 @@ void daShip_c::setInitMessage() {
         }
     }
     else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0902)) {
-        if (dComIfGs_isSymbol(1)) {
+        if (dComIfGs_isSymbol(dSymbol_DIN_e)) {
             mNextMessageNo = 0x5ec;
         }
+        else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A10)) {
+            mNextMessageNo = 0x5eb;
+        }
         else {
-            if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A10)) {
-                mNextMessageNo = 0x5eb;
-            }
-            else {
-                mNextMessageNo = 0x5ea;
-            }
+            mNextMessageNo = 0x5ea;
         }
     }
+    else if (dComIfGs_isEventBit(dSv_event_flag_c::RODE_KORL)) {
+        mNextMessageNo = 0xd5c;
+    }
+    else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0908)) {
+        mNextMessageNo = 0x5df;
+    }
     else {
-        if (dComIfGs_isEventBit(dSv_event_flag_c::RODE_KORL)) {
-            mNextMessageNo = 0xd5c;
-        }
-        else {
-            if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0908)) {
-                mNextMessageNo = 0x5df;
-            }
-            else {
-                mNextMessageNo = 0x5e0;
-            }
-        }
+        mNextMessageNo = 0x5e0;
     }
 }
 
 /* 00001734-00001BD0       .text setNextMessage__8daShip_cFP9msg_class */
 BOOL daShip_c::setNextMessage(msg_class* msg) {
-    u32 currMessageNo;
-    
-    currMessageNo = mNextMessageNo;
-    if (currMessageNo != 0x5dd && currMessageNo != 0x5de && currMessageNo != 0x5df &&
-        currMessageNo != 0x5eb && currMessageNo != 0x5ee && currMessageNo != 0x5ef &&
-        currMessageNo != 0x5f5 && currMessageNo != 0x5f9 &&
-        currMessageNo != 0x608 && currMessageNo != 0x609 && currMessageNo != 0x60a &&
-        currMessageNo != 0x621 && currMessageNo != 0x623 && currMessageNo != 0x636 &&
-        (currMessageNo < 0xd5c || currMessageNo > 0xd78) &&
-        currMessageNo != 0xd7b && currMessageNo != 0x164c &&
-        currMessageNo != 0x1650 && currMessageNo != 0x1651 &&
-        currMessageNo != 0x1684 && currMessageNo != 0x1685 &&
-        currMessageNo != 0x1687 && currMessageNo != 0x1689)
-        {
-        if (currMessageNo == 0x5e4) {
+    if (
+        mNextMessageNo != 0x5dd && mNextMessageNo != 0x5de && mNextMessageNo != 0x5df &&
+        mNextMessageNo != 0x5eb && mNextMessageNo != 0x5ee && mNextMessageNo != 0x5ef &&
+        mNextMessageNo != 0x5f5 && mNextMessageNo != 0x5f9 &&
+        mNextMessageNo != 0x608 && mNextMessageNo != 0x609 && mNextMessageNo != 0x60a &&
+        mNextMessageNo != 0x621 && mNextMessageNo != 0x623 && mNextMessageNo != 0x636 &&
+        !(mNextMessageNo >= 0xd5c && mNextMessageNo <= 0xd78) &&
+        mNextMessageNo != 0xd7b && mNextMessageNo != 0x164c &&
+        mNextMessageNo != 0x1650 && mNextMessageNo != 0x1651 &&
+        mNextMessageNo != 0x1684 && mNextMessageNo != 0x1685 &&
+        mNextMessageNo != 0x1687 && mNextMessageNo != 0x1689
+    ) {
+        if (mNextMessageNo == 0x5e4) {
             dComIfGs_onEventBit(dSv_event_flag_c::UNK_0908);
         }
-        else if (currMessageNo == 0x5ea) {
+        else if (mNextMessageNo == 0x5ea) {
             dComIfGs_onEventBit(dSv_event_flag_c::UNK_0A10);
         }
-        else if (currMessageNo == 0x5ed) {
+        else if (mNextMessageNo == 0x5ed) {
             dComIfGs_onEventBit(dSv_event_flag_c::UNK_0A80);
         }
-        else if (currMessageNo == 0x5f4) {
+        else if (mNextMessageNo == 0x5f4) {
             dComIfGs_onEventBit(dSv_event_flag_c::UNK_2B80);
         }
-        else if (currMessageNo == 0x5f7) {
+        else if (mNextMessageNo == 0x5f7) {
             dComIfGs_onEventBit(dSv_event_flag_c::UNK_0A08);
         }
-        else if (currMessageNo == 0x5f8) {
+        else if (mNextMessageNo == 0x5f8) {
             dComIfGs_onEventBit(dSv_event_flag_c::UNK_0A04);
         }
-        else if (currMessageNo == 0x607) {
+        else if (mNextMessageNo == 0x607) {
             dComIfGs_onEventBit(dSv_event_flag_c::UNK_0A01);
         }
-        else if (currMessageNo == 0x622) {
+        else if (mNextMessageNo == 0x622) {
             dComIfGs_onEventBit(dSv_event_flag_c::UNK_1F01);
         }
-        else if (currMessageNo == 0x624) {
+        else if (mNextMessageNo == 0x624) {
             dComIfGs_onEventBit(dSv_event_flag_c::UNK_1F02);
         }
-        else if (currMessageNo == 0xd5b) {
+        else if (mNextMessageNo == 0xd5b) {
             dComIfGs_onEventBit(dSv_event_flag_c::UNK_2F20);
         }
-        else if (currMessageNo == 0x1682) {
+        else if (mNextMessageNo == 0x1682) {
             dComIfGs_onEventBit(dSv_event_flag_c::UNK_3D04);
 #if VERSION > VERSION_DEMO
             mNextMessageNo = 0;
 #endif
         }
-        else if (currMessageNo == 0x1688) {
+        else if (mNextMessageNo == 0x1688) {
             dComIfGs_onEventBit(dSv_event_flag_c::UNK_3F80);
         }
+        else if (mNextMessageNo == 0x168c) {
+            dComIfGs_onEventBit(dSv_event_flag_c::UNK_3840);
+        }
         else {
-            if (currMessageNo == 0x168c) {
-                dComIfGs_onEventBit(dSv_event_flag_c::UNK_3840);
+            if (mNextMessageNo == 0x5e0) {
+                mNextMessageNo = 0x5e1;
             }
-            else {
-                if (currMessageNo == 0x5e0) {
-                    mNextMessageNo = 0x5e1;
-                }
-                else if (currMessageNo == 0x5e1) {
-                    mNextMessageNo = 0x5e2;
-                }
-                else if (currMessageNo == 0x5e2) {
-                    if (msg->mSelectNum == 0) {
-                        mNextMessageNo = 0x5e4;
-                    }
-                    else {
-                        mNextMessageNo = 0x5e3;
-                    }
-                }
-                else if (currMessageNo == 0x5e3) {
-                    mNextMessageNo = 0x5e1;
-                }
-                else if (currMessageNo == 0x5ec) {
-                    mNextMessageNo = 0x5ed;
-                }
-                else if (currMessageNo == 0x5f6) {
-                    mNextMessageNo = 0x5f7;
-                }
-                else if (currMessageNo == 0xd5a) {
-                    mNextMessageNo = 0xd5b;
-                }
-                else if (currMessageNo == 0x1645) {
-                    mNextMessageNo = 0x1646;
-                }
-                else if (currMessageNo == 0x1646) {
-                    mNextMessageNo = 0x1647;
-                }
-                else if (currMessageNo == 0x1647) {
-                    mNextMessageNo = 0x1648;
-                }
-                else if (currMessageNo == 0x1648) {
-                    mNextMessageNo = 0x1649;
-                }
-                else if (currMessageNo == 0x1649) {
-                    mNextMessageNo = 0x164a;
-                }
-                else if (currMessageNo == 0x164a) {
-                    mNextMessageNo = 0x164b;
-                }
-                else if (currMessageNo == 0x164b) {
-                    dComIfGs_onEventBit(dSv_event_flag_c::UNK_3201);
-                    mNextMessageNo = 0x164c;
-                }
-                else if (currMessageNo == 0x164d) {
-                    mNextMessageNo = 0x164e;
-                }
-                else if (currMessageNo == 0x164e) {
-                    mNextMessageNo = 0x164f;
-                }
-                else if (currMessageNo == 0x164f) {
-                    dComIfGs_onEventBit(dSv_event_flag_c::UNK_3380);
-                    if (dComIfGs_getTriforceNum() > 0) {
-                        mNextMessageNo = 0x1650;
-                    }
-                    else {
-                        mNextMessageNo = 0x1651;
-                    }
-                }
-                else if (currMessageNo == 0x1683) {
-                    dComIfGs_onEventBit(dSv_event_flag_c::UNK_3E20);
-                    if (dComIfGs_getItem(12) != dItem_NONE_e) {
-                        mNextMessageNo = 0x1685;
-                    }
-                    else {
-                        mNextMessageNo = 0x1684;
-                    }
-                }
-                return FALSE;
+            else if (mNextMessageNo == 0x5e1) {
+                mNextMessageNo = 0x5e2;
             }
+            else if (mNextMessageNo == 0x5e2) {
+                if (msg->mSelectNum == 0) {
+                    mNextMessageNo = 0x5e4;
+                }
+                else {
+                    mNextMessageNo = 0x5e3;
+                }
+            }
+            else if (mNextMessageNo == 0x5e3) {
+                mNextMessageNo = 0x5e1;
+            }
+            else if (mNextMessageNo == 0x5ec) {
+                mNextMessageNo = 0x5ed;
+            }
+            else if (mNextMessageNo == 0x5f6) {
+                mNextMessageNo = 0x5f7;
+            }
+            else if (mNextMessageNo == 0xd5a) {
+                mNextMessageNo = 0xd5b;
+            }
+            else if (mNextMessageNo == 0x1645) {
+                mNextMessageNo = 0x1646;
+            }
+            else if (mNextMessageNo == 0x1646) {
+                mNextMessageNo = 0x1647;
+            }
+            else if (mNextMessageNo == 0x1647) {
+                mNextMessageNo = 0x1648;
+            }
+            else if (mNextMessageNo == 0x1648) {
+                mNextMessageNo = 0x1649;
+            }
+            else if (mNextMessageNo == 0x1649) {
+                mNextMessageNo = 0x164a;
+            }
+            else if (mNextMessageNo == 0x164a) {
+                mNextMessageNo = 0x164b;
+            }
+            else if (mNextMessageNo == 0x164b) {
+                dComIfGs_onEventBit(dSv_event_flag_c::UNK_3201);
+                mNextMessageNo = 0x164c;
+            }
+            else if (mNextMessageNo == 0x164d) {
+                mNextMessageNo = 0x164e;
+            }
+            else if (mNextMessageNo == 0x164e) {
+                mNextMessageNo = 0x164f;
+            }
+            else if (mNextMessageNo == 0x164f) {
+                dComIfGs_onEventBit(dSv_event_flag_c::UNK_3380);
+                if (dComIfGs_getTriforceNum() > 0) {
+                    mNextMessageNo = 0x1650;
+                }
+                else {
+                    mNextMessageNo = 0x1651;
+                }
+            }
+            else if (mNextMessageNo == 0x1683) {
+                dComIfGs_onEventBit(dSv_event_flag_c::UNK_3E20);
+                if (dComIfGs_getItem(12) != dItemNo_NONE_e) {
+                    mNextMessageNo = 0x1685;
+                }
+                else {
+                    mNextMessageNo = 0x1684;
+                }
+            }
+            return FALSE;
         }
     }
     return TRUE;
@@ -750,7 +736,7 @@ void daShip_c::seStart(u32 i_seNum, cXyz* i_sePos) {
 
 /* 00001C24-00001D50       .text setSailAngle__8daShip_cFv */
 void daShip_c::setSailAngle() {
-    short sVar1;
+    s16 sVar1;
     cXyz* windVec = dKyw_get_wind_vec();
     if (mTornadoActor) {
         sVar1 = (s16)(m03AA + 0x4000) - shape_angle.y;
@@ -761,17 +747,15 @@ void daShip_c::setSailAngle() {
     if (sVar1 > 0x800) {
         m0380 = -0x1555;
     }
-    else {
-        if (sVar1 < -0x800) {
-            m0380 = 0x1555;
+    else if (sVar1 < -0x800) {
+        m0380 = 0x1555;
+    }
+    else if (m0380 == 0) {
+        if (sVar1 >= 0) {
+            m0380 = -0x1555;
         }
-        else if (m0380 == 0) {
-            if (sVar1 >= 0) {
-                m0380 = -0x1555;
-            }
-            else {
-                m0380 = 0x1555;
-            }
+        else {
+            m0380 = 0x1555;
         }
     }
     cLib_addCalcAngleS(&mSailAngle, m0380, 0x10, 0x800, 0x20);
@@ -788,9 +772,9 @@ void daShip_c::setSailAngle() {
 }
 
 /* 00001D50-00001E08       .text setControllAngle__8daShip_cFs */
-void daShip_c::setControllAngle(short angle) {
-    short sVar1 = angle - m036C;
-    short sVar2 = sVar1 * 0.05f;
+void daShip_c::setControllAngle(s16 angle) {
+    s16 sVar1 = angle - m036C;
+    s16 sVar2 = sVar1 * 0.05f;
     if (sVar2 == 0) {
         if (sVar1 > 0) {
             sVar2 = 1;
@@ -812,18 +796,16 @@ void daShip_c::getMaxWaterY(cXyz* shipPos) {
             shipPos->y = m03F8;
         }
     }
+    else if (m03F8 != -G_CM3D_F_INF) {
+        shipPos->y = m03F8;
+    }
     else {
-        if (m03F8 != -G_CM3D_F_INF) {
-            shipPos->y = m03F8;
-        }
-        else {
-            shipPos->y = m03F4;
-        }
+        shipPos->y = m03F4;
     }
 }
 
 /* 00001E9C-00002314       .text setWaveAngle__8daShip_cFPsPs */
-void daShip_c::setWaveAngle(short* param1, short* param2) {
+void daShip_c::setWaveAngle(s16* param1, s16* param2) {
     static cXyz local_front(0.0f, 0.0f, 180.0f);
     static cXyz local_back(0.0f, 0.0f, -190.0f);
     static cXyz local_right(-80.0f, 0.0f, 0.0f);
@@ -903,10 +885,6 @@ f32 daShip_c::getWaterY() {
 
 /* 000023E0-00002824       .text setYPos__8daShip_cFv */
 void daShip_c::setYPos() {
-    float fVar5;
-    float fVar4;
-    float fVar2;
-    
     m03F4 = getWaterY();
     if (!checkStateFlg(daSFLG_UNK10_e)) {
         onStateFlg(daSFLG_UNK10_e);
@@ -919,7 +897,7 @@ void daShip_c::setYPos() {
         return;
     }
 
-    fVar2 = m03F4 - current.pos.y;
+    f32 fVar2 = m03F4 - current.pos.y;
     
     if (checkStateFlg(daSFLG_FLY_e)) {
         if (mCurMode == MODE_START_MODE_WARP_e || mCurMode == MODE_START_MODE_THROW_e) {
@@ -940,7 +918,7 @@ void daShip_c::setYPos() {
     }
     else {
         f32 f1 = 55.0f;
-        fVar2 = std::abs(speedF) / f1;
+        f32 fVar2 = std::abs(speedF) / f1;
         if (fVar2 > 1.0f) {
             fVar2 = 1.0f;
         }
@@ -961,8 +939,8 @@ void daShip_c::setYPos() {
 
         cLib_addCalc(&m03D0, 0.0f, 0.05f, 1.0f, 0.05f);
 
-        fVar4 = current.pos.y;
-        fVar5 = m03F4 + 40.0f;
+        f32 fVar4 = current.pos.y;
+        f32 fVar5 = m03F4 + 40.0f;
         if (fVar4 > fVar5) {
             current.pos.y = fVar5;
         }
@@ -985,9 +963,9 @@ void daShip_c::setYPos() {
 BOOL daShip_c::checkOutRange() {
     dPnt* pnt;
     dPath* path;
-    cXyz* closestPoint;
-    cXyz* nextPoint;
-    cXyz* prevPoint;
+    Vec* closestPoint;
+    Vec* nextPoint;
+    Vec* prevPoint;
     int lastIndex;
     int closestIndex;
     int pathIndex;
@@ -1012,7 +990,7 @@ BOOL daShip_c::checkOutRange() {
         if (bVar5) {
             if (
                 (pathIndex == 0 && dComIfGs_isEventBit(dSv_event_flag_c::UNK_0902)) ||
-                (pathIndex == 1 && dComIfGs_isSymbol(2)) ||
+                (pathIndex == 1 && dComIfGs_isSymbol(dSymbol_FARORE_e)) ||
                 (pathIndex == 2 && daPy_getPlayerActorClass()->checkMasterSwordEquip())
             ) {
                 path = dPath_GetNextRoomPath(path, -1);
@@ -1021,13 +999,13 @@ BOOL daShip_c::checkOutRange() {
             } 
         }
 
-        float minDist = FLOAT_MAX;
+        f32 minDist = FLT_MAX;
         
         for (int i = 0; i < path->m_num; pnt++, i++) {
-            float dx = current.pos.x - pnt->m_position.x;
-            float dz = current.pos.z - pnt->m_position.z;
+            f32 dx = current.pos.x - pnt->m_position.x;
+            f32 dz = current.pos.z - pnt->m_position.z;
             
-            float distXZ = dx * dx + dz * dz;
+            f32 distXZ = SQUARE(dx) + SQUARE(dz);
             
             if (minDist > distXZ) {
                 closestIndex = i;
@@ -1070,13 +1048,13 @@ BOOL daShip_c::checkOutRange() {
             }
         } 
         else if (diffNext < 0 && diffPrev < 0) {
-            float dxNext = nextPoint->x - current.pos.x;
-            float dzNext = nextPoint->z - current.pos.z;
-            float distNext = std::sqrtf(dxNext * dxNext + dzNext * dzNext);
+            f32 dxNext = nextPoint->x - current.pos.x;
+            f32 dzNext = nextPoint->z - current.pos.z;
+            f32 distNext = std::sqrtf(dxNext * dxNext + dzNext * dzNext);
             
-            float dxPrev = prevPoint->x - current.pos.x;
-            float dzPrev = prevPoint->z - current.pos.z;
-            float distPrev = std::sqrtf(dxPrev * dxPrev + dzPrev * dzPrev);
+            f32 dxPrev = prevPoint->x - current.pos.x;
+            f32 dzPrev = prevPoint->z - current.pos.z;
+            f32 distPrev = std::sqrtf(dxPrev * dxPrev + dzPrev * dzPrev);
             
             if (distNext > distPrev) {
                 m038C = anglePrev + 0x4000;
@@ -1109,19 +1087,19 @@ BOOL daShip_c::checkOutRange() {
 }
 
 /* 00002CC4-00002CFC       .text decrementShipSpeed__8daShip_cFf */
-void daShip_c::decrementShipSpeed(float decrementSpeed) {
-    cLib_addCalc(&speedF, decrementSpeed, 0.05f, 0.1f, 0.015f);
+void daShip_c::decrementShipSpeed(f32 i_targetSpeed) {
+    cLib_addCalc(&speedF, i_targetSpeed, 0.05f, 0.1f, 0.015f);
 }
 
 /* 00002CFC-00002D5C       .text firstDecrementShipSpeed__8daShip_cFf */
-void daShip_c::firstDecrementShipSpeed(float decrementSpeed) {
-    if (cLib_addCalc(&speedF, decrementSpeed, 0.1f, 5.0f, 1.0f) < 3.0f) {
-        m03E0 = 10000.0f;
+void daShip_c::firstDecrementShipSpeed(f32 i_targetSpeed) {
+    if (cLib_addCalc(&speedF, i_targetSpeed, 0.1f, 5.0f, 1.0f) < 3.0f) {
+        mTargetSpeed = 10000.0f;
     }
 }
 
 /* 00002D5C-00002D90       .text getAimControllAngle__8daShip_cFs */
-s16 daShip_c::getAimControllAngle(short referenceAngle) {
+s16 daShip_c::getAimControllAngle(s16 referenceAngle) {
     s16 aimControlAngle = (s16)(shape_angle.y - referenceAngle) * 7;
     if (aimControlAngle > 0x600) {
         aimControlAngle = 0x600;
@@ -1132,7 +1110,7 @@ s16 daShip_c::getAimControllAngle(short referenceAngle) {
 }
 
 /* 00002D90-00002EE0       .text setMoveAngle__8daShip_cFs */
-void daShip_c::setMoveAngle(short moveAngle) {
+void daShip_c::setMoveAngle(s16 moveAngle) {
     if (!checkForceMove()) {
         s16 initialAngle = shape_angle.y;
         f32 turnRate = 4.0f - std::abs(speedF) / 55.0f * 3.0f;
@@ -1188,9 +1166,9 @@ void daShip_c::changeDemoEndProc() {
 }
 
 /* 00002FBC-000031E4       .text setCrashData__8daShip_cFs */
-void daShip_c::setCrashData(short param1) {
-    float fVar1;
-    float fVar2;
+void daShip_c::setCrashData(s16 param1) {
+    f32 fVar1;
+    f32 fVar2;
     s16 iVar5;
     if (!dComIfGp_event_runCheck()) {
         if (!daPy_getPlayerLinkActorClass()->checkNoDamageMode()
@@ -1212,9 +1190,9 @@ void daShip_c::setCrashData(short param1) {
             iVar5 = param1 - shape_angle.y;
             fVar1 = cM_ssin(iVar5);
             fVar2 = cM_scos(iVar5);
-            m0370 += fVar2 * 3072.0f;
+            m0370 += fVar2 * 0xC00;
             m0374 += fVar2 * 500.0f;
-            m0372 -= fVar1 * 3072.0f;
+            m0372 -= fVar1 * 0xC00;
             m0376 -= fVar1 * 500.0f;
             m03B6 = 30;
         }
@@ -1255,7 +1233,6 @@ BOOL daShip_c::checkNextMode(int i_curMode) {
             tgRVecP = mSph.GetTgRVecP();
             tgHitPos = mSph.GetTgHitPosP();
             tgHitObj = mSph.GetTgHitGObj();
-            
         }
         else {
             dCcD_Cyl* cyl = mCyl;
@@ -1273,24 +1250,22 @@ BOOL daShip_c::checkNextMode(int i_curMode) {
                 onStateFlg((daSHIP_SFLG)(daSFLG_FLY_e | daSFLG_UNK2000000_e));
             }
         }
-        else {
-            if (tgRVecP) {
-                short sVar2;
-                if (tgRVecP->abs2XZ() < 0.1f) {
-                    cXyz local_20 = current.pos - *tgHitPos;
-                    if (local_20.abs2XZ() < 0.1f) {
-                        sVar2 = shape_angle.y + 0x8000;
-                    }
-                    else {
-                        sVar2 = cM_atan2s(local_20.x, local_20.z);
-                    }
+        else if (tgRVecP) {
+            s16 sVar2;
+            if (tgRVecP->abs2XZ() < 0.1f) {
+                cXyz local_20 = current.pos - *tgHitPos;
+                if (local_20.abs2XZ() < 0.1f) {
+                    sVar2 = shape_angle.y + 0x8000;
                 }
                 else {
-                    sVar2 = cM_atan2s(tgRVecP->x, tgRVecP->z);
+                    sVar2 = cM_atan2s(local_20.x, local_20.z);
                 }
-                setCrashData(sVar2);
-                return TRUE;
             }
+            else {
+                sVar2 = cM_atan2s(tgRVecP->x, tgRVecP->z);
+            }
+            setCrashData(sVar2);
+            return TRUE;
         }
     }
 
@@ -1320,9 +1295,9 @@ BOOL daShip_c::checkNextMode(int i_curMode) {
 
 /* 00003490-0000358C       .text setPartOnAnime__8daShip_cFUc */
 void daShip_c::setPartOnAnime(u8 i_part) {
-    J3DAnmTransform* pAnimRes = (J3DAnmTransform*)dComIfG_getObjectRes(l_arcName, SHIP_BCK_FN_MAST_ON2);
+    J3DAnmTransform* pAnimRes = (J3DAnmTransform*)dComIfG_getObjectRes(l_arcName, dRes_INDEX_SHIP_BCK_FN_MAST_ON2_e);
     mpBodyAnm->setAnm(pAnimRes, J3DFrameCtrl::EMode_NONE, 3.0f, 1.0f, 0.0f, -1.0f, NULL);
-    m0392 = SHIP_BCK_FN_MAST_ON2;
+    m0392 = dRes_INDEX_SHIP_BCK_FN_MAST_ON2_e;
     mPart = i_part;
     if (mPart == PART_STEER_e) {
         seStart(JA_SE_SHIP_SAIL_OUT, &m0444);
@@ -1340,7 +1315,7 @@ void daShip_c::setPartOnAnime(u8 i_part) {
 
 /* 0000358C-0000366C       .text setPartOffAnime__8daShip_cFv */
 void daShip_c::setPartOffAnime() {
-    J3DAnmTransform* pAnimRes = (J3DAnmTransform*)dComIfG_getObjectRes(l_arcName, SHIP_BCK_FN_MAST_OFF2);
+    J3DAnmTransform* pAnimRes = (J3DAnmTransform*)dComIfG_getObjectRes(l_arcName, dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e);
     mpBodyAnm->setAnm(pAnimRes, J3DFrameCtrl::EMode_NONE, 3.0f, 1.0f, 0.0f, -1.0f, NULL);
     if (mPart == PART_CRANE_e) {
         seStart(JA_SE_LK_SHIP_CRANE_IN, &m0444);
@@ -1351,21 +1326,21 @@ void daShip_c::setPartOffAnime() {
     else {
         seStart(JA_SE_SHIP_SAIL_IN, &m0444);
     }
-    m0392 = SHIP_BCK_FN_MAST_OFF2;
+    m0392 = dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e;
     offStateFlg(daSFLG_SAIL_ON_e);
 }
 
 /* 0000366C-00003844       .text setPartAnimeInit__8daShip_cFUc */
 void daShip_c::setPartAnimeInit(u8 i_part) {
-    float fVar1 = 1.0f - mpBodyAnm->getFrame() / mpBodyAnm->getEndFrame();
+    f32 fVar1 = 1.0f - mpBodyAnm->getFrame() / mpBodyAnm->getEndFrame();
     if (i_part == 0) {
-        if (m0392 == SHIP_BCK_FN_MAST_ON2) {
+        if (m0392 == dRes_INDEX_SHIP_BCK_FN_MAST_ON2_e) {
             setPartOffAnime();
             mpBodyAnm->setFrame(fVar1 * mpBodyAnm->getEndFrame());
         }
     }
     else if (mPart != i_part) {
-        if (m0392 == SHIP_BCK_FN_MAST_ON2) {
+        if (m0392 == dRes_INDEX_SHIP_BCK_FN_MAST_ON2_e) {
             setPartOffAnime();
             mpBodyAnm->setFrame(fVar1 * mpBodyAnm->getEndFrame());
         }
@@ -1373,7 +1348,7 @@ void daShip_c::setPartAnimeInit(u8 i_part) {
             setPartOnAnime(i_part);
         }
     }
-    else if (m0392 == SHIP_BCK_FN_MAST_OFF2) {
+    else if (m0392 == dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e) {
         setPartOnAnime(i_part);
         mpBodyAnm->setFrame(fVar1 * mpBodyAnm->getEndFrame());
     }
@@ -1381,12 +1356,9 @@ void daShip_c::setPartAnimeInit(u8 i_part) {
 
 /* 00003844-00003A44       .text setSelfMove__8daShip_cFi */
 void daShip_c::setSelfMove(int param_1) {
-    BOOL bVar1;
-    short sVar2;
-    float fVar6;
-    
+    s16 sVar2;
     if (param_1) {
-        sVar2 = mStickMVal * 8192.0f * -cM_ssin(mStickMAng);
+        sVar2 = mStickMVal * 0x2000 * -cM_ssin(mStickMAng);
     }
     else {
         sVar2 = 0;
@@ -1394,34 +1366,30 @@ void daShip_c::setSelfMove(int param_1) {
     cLib_addCalcAngleS(&m0366, sVar2, 4, l_HIO.tiller_speed, 0x100);
     setMoveAngle(m0366);
     if (!checkStateFlg(daSFLG_FLY_e)) {
-        if (dComIfGp_checkPlayerStatus0(0, daPyStts0_UNK2000_e) || dComIfGp_event_runCheck() || daPy_getPlayerLinkActorClass()->checkNoControll()) {
+        if (dComIfGp_checkPlayerStatus0(0, daPyStts0_SUBJECT_e) || dComIfGp_event_runCheck() || daPy_getPlayerLinkActorClass()->checkNoControll()) {
             firstDecrementShipSpeed(0.0f);
         }
+        else if (mTargetSpeed <= speedF) {
+            firstDecrementShipSpeed(mTargetSpeed);
+        }
+        else if (dComIfGp_getDoStatus() == dActStts_STOP_e && CPad_CHECK_HOLD_A(0)) {
+            cLib_addCalc(&speedF, 0.0f, 0.1f, 1.0f, 0.1f);
+        }
         else {
-            if (m03E0 <= speedF) {
-                firstDecrementShipSpeed(m03E0);
+            f32 targetSpeed = CPad_GET_ANALOG_R(0) * 10.0f;
+            BOOL bVar1 = FALSE;
+            if (mAcch.ChkWallHit()) {
+                for (int i = 0; i < m03CC; i++) {
+                    if (mAcchCir[i].ChkWallHit() && cLib_distanceAngleS(mAcchCir[i].GetWallAngleY(), shape_angle.y) > 0x5000) {
+                        bVar1 = TRUE;
+                    }
+                }
+            }
+            if (bVar1 && speedF > targetSpeed) {
+                firstDecrementShipSpeed(targetSpeed);
             }
             else {
-                if (dComIfGp_getDoStatus() == dActStts_STOP_e && (CPad_CHECK_HOLD_A(0))) {
-                    fVar6 = cLib_addCalc(&speedF, 0.0f, 0.1f, 1.0f, 0.1f);
-                }
-                else {
-                    fVar6 = g_mDoCPd_cpadInfo[0].mTriggerRight * 10.0f; //Not sure if this is a macro either
-                    bVar1 = FALSE;
-                    if (mAcch.ChkWallHit()) {
-                        for (int i = 0; i < m03CC; i++) {
-                            if (mAcchCir[i].ChkWallHit() && cLib_distanceAngleS(mAcchCir[i].GetWallAngleY(), shape_angle.y) > 0x5000) {
-                                bVar1 = TRUE;
-                            }
-                        }
-                    }
-                    if (bVar1 && speedF > fVar6) {
-                        firstDecrementShipSpeed(fVar6);
-                    }
-                    else {
-                        decrementShipSpeed(fVar6);
-                    }
-                }
+                decrementShipSpeed(targetSpeed);
             }
         }
     }
@@ -1432,7 +1400,7 @@ BOOL daShip_c::procWait_init() {
     mCurMode = MODE_WAIT_e;
     mProc = &daShip_c::procWait;
     m037A = 0;
-    if (m0392 != SHIP_BCK_FN_MAST_OFF2) {
+    if (m0392 != dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e) {
         setPartOffAnime();
     }
     return TRUE;
@@ -1476,7 +1444,7 @@ BOOL daShip_c::procReady_init() {
 
 /* 00003BC4-00003C7C       .text procReady__8daShip_cFv */
 BOOL daShip_c::procReady() {
-    short playerAngle;
+    s16 playerAngle;
   
     if (!dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e | daPyStts0_UNK1000000_e)) {
         procWait_init();
@@ -1509,7 +1477,7 @@ BOOL daShip_c::procReady() {
 BOOL daShip_c::procGetOff_init() {
     mCurMode = MODE_GET_OFF_FIRST_e;
     mProc = &daShip_c::procGetOff;
-    if (m0392 != SHIP_BCK_FN_MAST_OFF2) {
+    if (m0392 != dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e) {
         setPartOffAnime();
     }
     speedF = 0.0f;
@@ -1553,7 +1521,7 @@ BOOL daShip_c::procPaddleMove_init() {
     
     mProc = &daShip_c::procPaddleMove;
 
-    if (m0392 != SHIP_BCK_FN_MAST_OFF2) {
+    if (m0392 != dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e) {
         setPartOffAnime();
     }
 
@@ -1595,10 +1563,8 @@ BOOL daShip_c::procPaddleMove() {
         }
         firstDecrementShipSpeed(0.0f);
     }
-    else {
-        if (!dComIfGp_event_runCheck()) {
-            setSelfMove(1);
-        }
+    else if (!dComIfGp_event_runCheck()) {
+        setSelfMove(1);
     }
     return TRUE;
 }
@@ -1617,20 +1583,20 @@ BOOL daShip_c::procSteerMove() {
     if (checkNextMode(MODE_STEER_MOVE_e)) {
         return TRUE;
     }
-    cLib_addCalcAngleS(&m0366, mStickMVal * 8192.0f * -cM_ssin(mStickMAng), 4, l_HIO.tiller_speed, 0x100);
+    cLib_addCalcAngleS(&m0366, mStickMVal * 0x2000 * -cM_ssin(mStickMAng), 4, l_HIO.tiller_speed, 0x100);
     if (!checkStateFlg(daSFLG_FLY_e)) {
         setMoveAngle(m0366);
     }
     setSailAngle();
-    if (m0392 == SHIP_BCK_FN_MAST_ON2 && mpBodyAnm->getFrame() >= 7.0f && mPart == PART_STEER_e) {
+    if (m0392 == dRes_INDEX_SHIP_BCK_FN_MAST_ON2_e && mpBodyAnm->getFrame() >= 7.0f && mPart == PART_STEER_e) {
         onStateFlg(daSFLG_SAIL_ON_e);
     }
     if (!checkStateFlg(daSFLG_FLY_e)) {
         cXyz* windVec = dKyw_get_wind_vec();
-        float windPower = *dKyw_get_wind_power() / 0.5f;
+        f32 targetSpeed = *dKyw_get_wind_power() / 0.5f;
         int angleDiff = abs((s16)(cM_atan2s(windVec->x, windVec->z) - shape_angle.y));
         
-        float windFactor;
+        f32 windFactor;
         if (angleDiff < 0x4000) {
             windFactor = 1.0f - angleDiff * (1.0f / 0x10000);
         } else if (angleDiff <= 0x6000) {
@@ -1642,48 +1608,44 @@ BOOL daShip_c::procSteerMove() {
             }
         }
         
-        if (windPower > 1.0f) {
-            windPower = 1.0f;
+        if (targetSpeed > 1.0f) {
+            targetSpeed = 1.0f;
         }
-        windPower *= windFactor * 55.0f;
+        targetSpeed *= windFactor * 55.0f;
         
         if (mpBodyAnm->checkFrame(7.0f)) {
-            float targetSpeed = windPower * 2.0f;
-            if (targetSpeed > 80.0f) {
-                targetSpeed = 80.0f;
+            f32 targetSpeed2 = targetSpeed * 2.0f;
+            if (targetSpeed2 > 80.0f) {
+                targetSpeed2 = 80.0f;
             }
-            if (speedF < targetSpeed) {
-                speedF = targetSpeed;
+            if (speedF < targetSpeed2) {
+                speedF = targetSpeed2;
                 if (checkForceMove()) {
-                    m03E0 = 10000.0f;
+                    mTargetSpeed = 10000.0f;
                 } else {
-                    m03E0 = windPower;
+                    mTargetSpeed = targetSpeed;
                 }
             }
+        } else if (mTargetSpeed < speedF) {
+            firstDecrementShipSpeed(mTargetSpeed);
+        } else if (!checkStateFlg(daSFLG_SAIL_ON_e) || targetSpeed <= 0.0f) {
+            decrementShipSpeed(mStickMVal * 10.0f * cM_scos(mStickMAng));
+        } else if (speedF >= targetSpeed) {
+            decrementShipSpeed(targetSpeed);
         } else {
-            if (m03E0 < speedF) {
-                firstDecrementShipSpeed(m03E0);
-            } else {
-                if (!checkStateFlg(daSFLG_SAIL_ON_e) || windPower <= 0.0f) {
-                    decrementShipSpeed(mStickMVal * 10.0f * cM_scos(mStickMAng));
-                } else if (speedF >= windPower) {
-                    decrementShipSpeed(windPower);
-                } else {
-                    cLib_addCalc(&speedF, windPower, 0.1f, 0.5f, 0.1f);
-                }
-            }
+            cLib_addCalc(&speedF, targetSpeed, 0.1f, 0.5f, 0.1f);
         }
         if (!dComIfGp_event_runCheck() && 
             !daPy_getPlayerLinkActorClass()->checkNoControll() && 
-            m0392 == SHIP_BCK_FN_MAST_ON2 && 
+            m0392 == dRes_INDEX_SHIP_BCK_FN_MAST_ON2_e && 
             mpBodyAnm->getFrame() >= 7.0f && 
             !checkStateFlg(daSFLG_FLY_e) && 
             mFwdVel > 16.5f) {
-            if (!checkForceMove() && windPower >= 11.0f) {
+            if (!checkForceMove() && targetSpeed >= 11.0f) {
                 onStateFlg(daSFLG_JUMP_OK_e);
                 if (mDoCPd_R_LOCK_TRIGGER(0)) {
                     onStateFlg((daSHIP_SFLG)(daSFLG_FLY_e | daSFLG_JUMP_e));
-                    speed.y = windPower;
+                    speed.y = targetSpeed;
                     if (speed.y < 15.0f) {
                         speed.y = 15.0f;
                     } else if (speed.y > 40.0f) {
@@ -1764,19 +1726,18 @@ BOOL daShip_c::procCannon() {
             target = NULL;
         }
         
-        short prev0396 = m0396;
-        short prev0394 = m0394;
+        s16 prev0396 = m0396;
+        s16 prev0394 = m0394;
         
         if (target) {
-            mDoMtx_multVecZero(mpCannonModel->getAnmMtx(2), &cannonPos);
+            mDoMtx_multVecZero(mpCannonModel->getAnmMtx(VFNCN_JNT_CANON2_e), &cannonPos);
 
             cannonPos = target->eyePos - cannonPos;
 
             cLib_addCalcAngleS(&m0396, cM_atan2s(-cannonPos.y, cannonPos.absXZ()) + 0x4000, 5, 0x180, 0x40);
             cLib_addCalcAngleS(&m0394, cM_atan2s(cannonPos.x, cannonPos.z) - shape_angle.y, 5, 0x180, 0x40);
-        
         } else if (!mDoCPd_R_LOCK_BUTTON(0)) {
-            float adjust = mStickMVal * (m0404 * 4.0f + 1.0f);
+            f32 adjust = mStickMVal * (m0404 * 4.0f + 1.0f);
             m0396 += (adjust * 384.0f) * cM_scos(mStickMAng);
             m0394 += (s16)((adjust * 384.0f) * cM_ssin(mStickMAng));
         }
@@ -1797,9 +1758,9 @@ BOOL daShip_c::procCannon() {
         }
         
         if (m037A == 0 && 
-            ((CPad_CHECK_TRIG_X(0) && dComIfGp_getSelectItem(0) == dItem_BOMB_BAG_e) ||
-             (CPad_CHECK_TRIG_Y(0) && dComIfGp_getSelectItem(1) == dItem_BOMB_BAG_e) ||
-             (CPad_CHECK_TRIG_Z(0) && dComIfGp_getSelectItem(2) == dItem_BOMB_BAG_e))) {
+            ((CPad_CHECK_TRIG_X(0) && dComIfGp_getSelectItem(dItemBtn_X_e) == dItemNo_BOMB_BAG_e) ||
+             (CPad_CHECK_TRIG_Y(0) && dComIfGp_getSelectItem(dItemBtn_Y_e) == dItemNo_BOMB_BAG_e) ||
+             (CPad_CHECK_TRIG_Z(0) && dComIfGp_getSelectItem(dItemBtn_Z_e) == dItemNo_BOMB_BAG_e))) {
             m037A = 30;
             if (dComIfGs_getBombNum() == 0) {
                 mDoAud_seStart(JA_SE_ITEM_TARGET_OUT);
@@ -1832,8 +1793,6 @@ BOOL daShip_c::procCraneReady_init() {
 
 /* 00004B7C-00004CD0       .text procCraneReady__8daShip_cFv */
 BOOL daShip_c::procCraneReady() {
-    float fVar1;
-    
     if (checkNextMode(MODE_CRANE_e)) {
         return TRUE;
     }
@@ -1852,7 +1811,7 @@ BOOL daShip_c::procCraneReady() {
         }
     }
     if (mPart == PART_CRANE_e) {
-        fVar1 = (mpBodyAnm->getFrame() - 5.0f) * 0.33333334f;
+        f32 fVar1 = (mpBodyAnm->getFrame() - 5.0f) * 0.33333334f;
         if (fVar1 > 1.0f) {
             fVar1 = 1.0f;
         } 
@@ -1895,9 +1854,9 @@ BOOL daShip_c::procCrane() {
     if (!dComIfGp_event_runCheck() && !daPy_getPlayerLinkActorClass()->checkNoControll()) {
         if (m0398 == mCraneBaseAngle) {
             if(std::fabsf(speedF) < 3.0f &&
-              ((CPad_CHECK_HOLD_X(0) && dComIfGp_getSelectItem(0) == dItem_GRAPPLING_HOOK_e) ||
-               (CPad_CHECK_HOLD_Y(0) && dComIfGp_getSelectItem(1) == dItem_GRAPPLING_HOOK_e) ||
-               (CPad_CHECK_HOLD_Z(0) && dComIfGp_getSelectItem(2) == dItem_GRAPPLING_HOOK_e))) {
+              ((CPad_CHECK_HOLD_X(0) && dComIfGp_getSelectItem(dItemBtn_X_e) == dItemNo_GRAPPLING_HOOK_e) ||
+               (CPad_CHECK_HOLD_Y(0) && dComIfGp_getSelectItem(dItemBtn_Y_e) == dItemNo_GRAPPLING_HOOK_e) ||
+               (CPad_CHECK_HOLD_Z(0) && dComIfGp_getSelectItem(dItemBtn_Z_e) == dItemNo_GRAPPLING_HOOK_e))) {
                 sVar1 = mRopeCnt;
                 incRopeCnt(2, 0);
                 if (mRopeCnt == 250) {
@@ -2004,8 +1963,7 @@ BOOL daShip_c::procCraneUp_init() {
 
 /* 000051F8-000053F0       .text procCraneUp__8daShip_cFv */
 BOOL daShip_c::procCraneUp() {
-    short sVar1;
-    
+    s16 sVar1;
     if (mCraneBaseAngle > 0) {
         sVar1 = 0x800;
     }
@@ -2023,21 +1981,19 @@ BOOL daShip_c::procCraneUp() {
         if (cLib_distanceAngleS(m036C, m03A6) < 0x400) {
             if (mCraneBaseAngle > 0) {
                 if (m03A6 > 0x400) {
-                    m03A6 = cM_rnd() * 256.0f;
+                    m03A6 = cM_rnd() * 0x100;
                 }
                 else {
-                    m03A6 = cM_rnd() * 1024.0f + 2048.0f;
+                    m03A6 = cM_rnd() * 0x400 + 0x800;
                     seStart(JA_SE_LK_SHIP_CRANE_SALVAGE, &current.pos);
                 }
             }
+            else if (m03A6 < -0x400) {
+                m03A6 = cM_rnd() * -0x100;
+            }
             else {
-                if (m03A6 < -0x400) {
-                    m03A6 = cM_rnd() * -256.0f;
-                }
-                else {
-                    m03A6 = -2048.0f - cM_rnd() * 1024.0f;
-                    seStart(JA_SE_LK_SHIP_CRANE_SALVAGE, &current.pos);
-                }
+                m03A6 = -0x800 - cM_rnd() * 0x400;
+                seStart(JA_SE_LK_SHIP_CRANE_SALVAGE, &current.pos);
             }
         }
     }
@@ -2073,10 +2029,10 @@ BOOL daShip_c::procToolDemo() {
         }
         if (demoActor->checkEnable(dDemo_actor_c::ENABLE_ROTATE_e)) {
             csXyz demoRot = *demoActor->getRatate();
-            short prevShapeAngleY = shape_angle.y;
+            s16 prevShapeAngleY = shape_angle.y;
             shape_angle.y = demoRot.y;
             current.angle.y = shape_angle.y;
-            short angleDiff = shape_angle.y - prevShapeAngleY;
+            s16 angleDiff = shape_angle.y - prevShapeAngleY;
             if (angleDiff > 0) {
                 angleDiff = 0x2000;
             }
@@ -2107,15 +2063,11 @@ BOOL daShip_c::procZevDemo_init() {
 
 /* 00005574-00006310       .text procZevDemo__8daShip_cFv */
 BOOL daShip_c::procZevDemo() {
-    float fVar3;
-    short sVar5; 
-    short sVar15;
-    float fVar17;
     cXyz local_7c;
     cXyz local_70;
     cXyz local_64;
     
-    if (!dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e) && m0392 != SHIP_BCK_FN_MAST_OFF2) {
+    if (!dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e) && m0392 != dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e) {
         setPartOffAnime();
     }
     if (mEvtStaffId != -1) {
@@ -2140,7 +2092,7 @@ BOOL daShip_c::procZevDemo() {
 
         if (talkP && *talkP == 1) { 
             if (!checkStateFlg(daSFLG_UNK8000_e)) {
-                m038A = SHIP_BCK_FN_TALK_A;
+                m038A = dRes_INDEX_SHIP_BCK_FN_TALK_A_e;
                 mAnmTransform = (J3DAnmTransform*)dComIfG_getObjectRes(l_arcName, m038A);
                 mFrameCtrl.init(mAnmTransform->getFrameMax());
                 onStateFlg(daSFLG_UNK8000_e);
@@ -2151,13 +2103,14 @@ BOOL daShip_c::procZevDemo() {
         }
 
         if (dComIfGp_evmng_getMyIntegerP(mEvtStaffId, "tact")) {
-            daPy_getPlayerLinkActorClass()->onNoResetFlg1(daPy_py_c::daPyFlg1_SHIP_TACT);
+            daPy_getPlayerLinkActorClass()->onShipTact();
         }
         else {
-            daPy_getPlayerLinkActorClass()->offNoResetFlg1(daPy_py_c::daPyFlg1_SHIP_TACT);
+            daPy_getPlayerLinkActorClass()->offShipTact();
         }
 
         if (m0351 == DEMO_INIT_e || m0351 == DEMO_OPEN_e) {
+            s16 sVar15;
             if (angleP) {
                 sVar15 = (s16)*angleP;
             }
@@ -2189,10 +2142,10 @@ BOOL daShip_c::procZevDemo() {
 
                 u16 fileIndex;
                 if (mPart != PART_WAIT_e) {
-                    fileIndex = SHIP_BCK_FN_MAST_ON2;
+                    fileIndex = dRes_INDEX_SHIP_BCK_FN_MAST_ON2_e;
                 }
                 else {
-                    fileIndex = SHIP_BCK_FN_MAST_OFF2;
+                    fileIndex = dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e;
                     m03E8 = 0.001f;
                 }
                 if (m0392 != fileIndex) {
@@ -2217,14 +2170,15 @@ BOOL daShip_c::procZevDemo() {
             else {
                 local_70 = current.pos - *posP;
 
-                fVar17 = local_70.absXZ();
+                f32 fVar17 = local_70.absXZ();
 
                 if (!dComIfGp_evmng_getMyFloatP(mEvtStaffId, "rad")) {
                     JUT_ASSERT(DEMO_SELECT(3722, 3741), 0);
                 }
 
-                fVar3 = *dComIfGp_evmng_getMyFloatP(mEvtStaffId, "rad");
+                f32 fVar3 = *dComIfGp_evmng_getMyFloatP(mEvtStaffId, "rad");
 
+                s16 sVar15;
                 if (fVar17 < 0.1f) {
                     sVar15 = 0x4000;
                     local_64.set(posP->x, posP->y, posP->z + fVar3);
@@ -2239,45 +2193,42 @@ BOOL daShip_c::procZevDemo() {
                 local_7c = local_64 - current.pos;
             }
 
-            fVar17 = local_7c.absXZ();
+            f32 fVar17 = local_7c.absXZ();
 
             if (fVar17 < 10.0f) {
                 speedF = 0.0f;
                 dComIfGp_evmng_cutEnd(mEvtStaffId);
             }
+            else if (speedP && *speedP <= -0.5f) {
+                if (mTargetSpeed <= speedF) {
+                    firstDecrementShipSpeed(mTargetSpeed);
+                }
+                else if (*speedP < -1.5f) {
+                    cLib_addCalc(&speedF, 0.0f, 0.1f, 1.0f, 0.1f);
+                }
+                else { 
+                    decrementShipSpeed(0.0f);
+                }
+            }
             else {
-                if (speedP && *speedP <= -0.5f) {
-                    if (m03E0 <= speedF) {
-                        firstDecrementShipSpeed(m03E0);
-                    }
-                    else {
-                        if (*speedP < -1.5f) {
-                            cLib_addCalc(&speedF, 0.0f, 0.1f, 1.0f, 0.1f);
-                        }
-                        else { 
-                            decrementShipSpeed(0.0f);
-                        }
-                    }
+                speedF = fVar17 * 0.2f;
+                f32 fVar3;
+                if (speedP) {
+                    fVar3 = *speedP;
                 }
                 else {
-                    speedF = fVar17 * 0.2f;
-                    if (speedP) {
-                        fVar3 = *speedP;
-                    }
-                    else {
-                        fVar3 = 55.0f;
-                    }
-                    if (speedF > fVar3) {
-                        speedF = fVar3;
-                    }
+                    fVar3 = 55.0f;
+                }
+                if (speedF > fVar3) {
+                    speedF = fVar3;
                 }
             }
             if (fVar17 > 1.0f) {
-                sVar15 = shape_angle.y;
+                s16 sVar15 = shape_angle.y;
                 cLib_addCalcAngleS(&shape_angle.y, cM_atan2s(local_7c.x, local_7c.z), 3, 0x2000, 0x80);
                 current.angle.y = shape_angle.y;
                 
-                sVar5 = shape_angle.y - sVar15;
+                s16 sVar5 = shape_angle.y - sVar15;
                 if (sVar5 > 0) {
                     sVar5 = 0x2000;
                 }
@@ -2297,9 +2248,9 @@ BOOL daShip_c::procZevDemo() {
         }
         else if (m0351 == DEMO_RACE_FAIL_e) {
             if (!checkStateFlg(daSFLG_UNK10000_e)) {
-                mpHeadAnm->setAnm((J3DAnmTransform *)dComIfG_getObjectRes(l_arcName, SHIP_BCK_FN_LOSE1), J3DFrameCtrl::EMode_NONE, 5.0f, 1.0f, 0.0f, -1.0f, NULL);
+                mpHeadAnm->setAnm((J3DAnmTransform *)dComIfG_getObjectRes(l_arcName, dRes_INDEX_SHIP_BCK_FN_LOSE1_e), J3DFrameCtrl::EMode_NONE, 5.0f, 1.0f, 0.0f, -1.0f, NULL);
                 onStateFlg(daSFLG_UNK10000_e);
-                m03B4 = SHIP_BCK_FN_LOSE1;
+                m03B4 = dRes_INDEX_SHIP_BCK_FN_LOSE1_e;
             }
 
             speedF = 0.0f;
@@ -2321,12 +2272,13 @@ BOOL daShip_c::procZevDemo() {
 
             u16 fileIndex;
             if (partP == NULL || !(*partP & 1)) {
-                fileIndex = SHIP_BCK_FN_LOOK_R;
+                fileIndex = dRes_INDEX_SHIP_BCK_FN_LOOK_R_e;
             }
             else {
-                fileIndex = SHIP_BCK_FN_LOOK_L;
+                fileIndex = dRes_INDEX_SHIP_BCK_FN_LOOK_L_e;
             }
 
+            f32 fVar17;
             if (partP && (s32)*partP == 2) {
                 fVar17 = -1.0f;
             }
@@ -2388,40 +2340,38 @@ BOOL daShip_c::procZevDemo() {
             current.pos.y += speed.y;
             dComIfGp_evmng_cutEnd(mEvtStaffId);
         }
-        else {
-            if (m0351 == DEMO_HWARP_DOWN_e) {
-                if (m03F4 > current.pos.y && gravity >= 0.0f) {
-                    offStateFlg(daSFLG_FLY_e);
-                    m03F4 = current.pos.y;
-                    dComIfGp_evmng_cutEnd(mEvtStaffId);
-                }
-                else {
-                    m0370 = 0;
-                    m0372 = 0;
-                    m0384 = 0;
-                    m036C = 0;
-                    m0366 = 0;
-                    m036E = 0;
-                    m0374 = 0;
-                    m0376 = 0;
-                    m0386 = 0;
-                    onStateFlg(daSFLG_FLY_e);
-                    if (gravity < 0.0f) {
-                        gravity = 0.0f;
-                        current.pos.y += 500.0f;
-                        speed.y = 0.0f;
-                    }
-                    else {
-                        speed.y -= 1.0f;
-                        if (speed.y < -15.0f) {
-                            speed.y = -15.0f;
-                        }
-                    }
-                }
+        else if (m0351 == DEMO_HWARP_DOWN_e) {
+            if (m03F4 > current.pos.y && gravity >= 0.0f) {
+                offStateFlg(daSFLG_FLY_e);
+                m03F4 = current.pos.y;
+                dComIfGp_evmng_cutEnd(mEvtStaffId);
             }
             else {
-                return TRUE;
+                m0370 = 0;
+                m0372 = 0;
+                m0384 = 0;
+                m036C = 0;
+                m0366 = 0;
+                m036E = 0;
+                m0374 = 0;
+                m0376 = 0;
+                m0386 = 0;
+                onStateFlg(daSFLG_FLY_e);
+                if (gravity < 0.0f) {
+                    gravity = 0.0f;
+                    current.pos.y += 500.0f;
+                    speed.y = 0.0f;
+                }
+                else {
+                    speed.y -= 1.0f;
+                    if (speed.y < -15.0f) {
+                        speed.y = -15.0f;
+                    }
+                }
             }
+        }
+        else {
+            return TRUE;
         }
         if (mpBodyAnm->getPlaySpeed() < 0.01f) {
             if (m0350 != 4 && m0350 != 0 && mPart != m0350) {
@@ -2443,17 +2393,17 @@ BOOL daShip_c::procTalkReady_init() {
     mAnmTransform = NULL;
     if (dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e)) {
         if ((s16)(shape_angle.y - m038C) > 0) {
-            m03B4 = SHIP_BCK_FN_LOOK_R;
+            m03B4 = dRes_INDEX_SHIP_BCK_FN_LOOK_R_e;
         }
         else {
-            m03B4 = SHIP_BCK_FN_LOOK_L;
+            m03B4 = dRes_INDEX_SHIP_BCK_FN_LOOK_L_e;
         }
     }
     else if ((s16)(fopAcM_searchPlayerAngleY(this) - shape_angle.y) > 0) {
-        m03B4 = SHIP_BCK_FN_LOOK_L;
+        m03B4 = dRes_INDEX_SHIP_BCK_FN_LOOK_L_e;
     }
     else {
-        m03B4 = SHIP_BCK_FN_LOOK_R;
+        m03B4 = dRes_INDEX_SHIP_BCK_FN_LOOK_R_e;
     }
     pAnimRes = (J3DAnmTransform*)dComIfG_getObjectRes(l_arcName, m03B4);
     mpHeadAnm->setAnm(pAnimRes, 0, 5.0f, 1.0f, 0.0f, -1.0f, NULL);
@@ -2477,7 +2427,7 @@ BOOL daShip_c::procTalk_init() {
     mProc = &daShip_c::procTalk;
     mCurMode = MODE_TALK_e;
     m0430 = fpcM_ERROR_PROCESS_ID_e;
-    m038A = SHIP_BCK_FN_TALK_A;
+    m038A = dRes_INDEX_SHIP_BCK_FN_TALK_A_e;
     mAnmTransform = (J3DAnmTransform*)dComIfG_getObjectRes(l_arcName, m038A);
     mFrameCtrl.init(mAnmTransform->getFrameMax());
     setInitMessage();
@@ -2493,7 +2443,7 @@ BOOL daShip_c::procTalk() {
     firstDecrementShipSpeed(0.0f);
     setMoveAngle(0);
     if (m0430 == fpcM_ERROR_PROCESS_ID_e) {
-        if (dComIfGp_checkCameraAttentionStatus(dComIfGp_getPlayerCameraID(0), 4)) {
+        if (dComIfGp_checkCameraAttentionStatus(dComIfGp_getPlayerCameraID(0), dCamAttnStts_00000004_e)) {
             m0430 = fopMsgM_messageSet(mNextMessageNo, &eyePos);
         }
     }
@@ -2522,10 +2472,10 @@ BOOL daShip_c::procTalk() {
     }
     if (mFrameCtrl.checkState(2)) {
         if (cM_rndF(2.0f) < 1.0f) {
-            fileIndex = SHIP_BCK_FN_TALK_A;
+            fileIndex = dRes_INDEX_SHIP_BCK_FN_TALK_A_e;
         }
         else {
-            fileIndex = SHIP_BCK_FN_TALK_B;
+            fileIndex = dRes_INDEX_SHIP_BCK_FN_TALK_B_e;
         }
         if (fileIndex != m038A) {
             m038A = fileIndex;
@@ -2543,7 +2493,7 @@ BOOL daShip_c::procTurn_init() {
     seStart(JA_SE_SHIP_LOOK_FORWARD, &eyePos);
     mProc = &daShip_c::procTurn;
     m038E = 0;
-    camera_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
+    camera_process_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
     camera->mCamera.Stop();
     cXyz cameraPos = camera->mCamera.Eye() - camera->mCamera.Center();
     cameraPos.normalize();
@@ -2555,22 +2505,18 @@ BOOL daShip_c::procTurn_init() {
 
 /* 0000686C-00006C78       .text procTurn__8daShip_cFv */
 BOOL daShip_c::procTurn() {
-    float fVar2;
-    short sVar4;
-    float fVar5;
-    float fVar6;
     cXyz local_c4;
     cXyz local_b8;
     cXyz local_ac;
     
-    camera_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
+    camera_process_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
     local_c4 = current.pos - camera->mCamera.Center();
-    fVar5 = local_c4.abs();
+    f32 fVar5 = local_c4.abs();
     local_ac = camera->mCamera.Center() + (current.pos - m045C);
     local_c4 = m0450 - camera->mCamera.Eye();
-    fVar6 = local_c4.abs(); 
+    f32 fVar6 = local_c4.abs(); 
     if (fVar6 > 1.0f) {
-        fVar2 = fVar6 * 0.5f;
+        f32 fVar2 = fVar6 * 0.5f;
         if (fVar2 > 60.0f) {
             fVar2 = 60.0f;
         }
@@ -2589,7 +2535,7 @@ BOOL daShip_c::procTurn() {
     }
     camera->mCamera.Set(local_ac, local_b8);
     if (fVar6 <= 1.0f) {
-        sVar4 = shape_angle.y;
+        s16 sVar4 = shape_angle.y;
         cLib_addCalcAngleS2(&shape_angle.y, m038C, 8, m038E);
         cLib_addCalcAngleS2(&m038E, 0x800, 8, 0x80);
         current.angle.y = shape_angle.y;
@@ -2616,7 +2562,7 @@ BOOL daShip_c::procTurn() {
 
 /* 00006C78-00006DE0       .text procTornadoUp_init__8daShip_cFv */
 BOOL daShip_c::procTornadoUp_init() {
-    camera_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
+    camera_process_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
     onStateFlg((daSHIP_SFLG)(daSFLG_FLY_e | daSFLG_UNK1000_e));
     mCurMode = 12;
     mProc = &daShip_c::procTornadoUp;
@@ -2634,12 +2580,11 @@ BOOL daShip_c::procTornadoUp_init() {
 
 /* 00006DE0-00006FDC       .text procTornadoUp__8daShip_cFv */
 BOOL daShip_c::procTornadoUp() {
-    int iVar1;
-    daTornado_c* tornadoActor = mTornadoActor;
+    daTornado_c* tornado = mTornadoActor;
     
-    cLib_addCalc(&current.pos.x, tornadoActor->getJointXPos(m037A), 0.5f, 80.0f, 20.0f);
+    cLib_addCalc(&current.pos.x, tornado->getJointXPos(m037A), 0.5f, 80.0f, 20.0f);
     
-    cLib_addCalc(&current.pos.z, tornadoActor->getJointZPos(m037A), 0.5f, 80.0f, 20.0f);
+    cLib_addCalc(&current.pos.z, tornado->getJointZPos(m037A), 0.5f, 80.0f, 20.0f);
 
     current.pos.y += speed.y;
     speed.y += 2.0f;
@@ -2648,23 +2593,23 @@ BOOL daShip_c::procTornadoUp() {
         speed.y = 50.0f;
     }
 
-    if (tornadoActor->getJointYPos(m037A) < current.pos.y && m037A < 11) {
+    if (tornado->getJointYPos(m037A) < current.pos.y && m037A < 11) {
         m037A++;
     }
 
     shape_angle.y += 0x1C25;
 
-    camera_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
-    cXyz local_3c(tornadoActor->current.pos.x, current.pos.y, tornadoActor->current.pos.z);
+    camera_process_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
+    cXyz local_3c(tornado->current.pos.x, current.pos.y, tornado->current.pos.z);
     camera->mCamera.Set(local_3c, camera->mCamera.Eye());
     
-    if (m03A6 == 0 && current.pos.y > tornadoActor->current.pos.y + 5000.0f) {
+    if (m03A6 == 0 && current.pos.y > tornado->current.pos.y + 5000.0f) {
         m03A6 = 1;
-        iVar1 = (s32)cM_rndF(8.0f) + 0xC6;
-        if (iVar1 >= 0xCE) {
-            iVar1 = 0xCD;
+        int exitId = (s32)cM_rndF(8.0f) + 0xC6;
+        if (exitId >= 0xCE) {
+            exitId = 0xCD;
         }
-        dStage_changeScene(iVar1, 0.0f, 0, 0xFF);
+        dStage_changeScene(exitId, 0.0f, 0, 0xFF);
     }
     
     return TRUE;
@@ -2676,17 +2621,17 @@ BOOL daShip_c::procStartModeWarp_init() {
     onStateFlg(daSFLG_FLY_e);
     mProc = &daShip_c::procStartModeWarp;
     mCurMode = MODE_START_MODE_WARP_e;
-    if (m0392 != SHIP_BCK_FN_MAST_OFF2) {
+    if (m0392 != dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e) {
         setPartOffAnime();
     }
     m03A6 = 0x1C25;
-    camera_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
+    camera_process_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
     camera->mCamera.Stop();
     cXyz local_38(current.pos.x, m03F4 + 1500.0f, current.pos.z + 2000.0f);
     camera->mCamera.Set(current.pos, local_38);
     m037A = 0;
 #if VERSION == VERSION_DEMO
-    mTactWarpID = fopAcM_create(PROC_TORNADO, 2, &current.pos, fopAcM_GetRoomNo(this));
+    mTactWarpID = fopAcM_create(fpcNm_TORNADO_e, 2, &current.pos, fopAcM_GetRoomNo(this));
 #endif
     fopAcM_seStartCurrent(this, 0x186D, 0);
     return TRUE;
@@ -2699,29 +2644,29 @@ BOOL daShip_c::procStartModeWarp() {
     GXColor amb;
     cXyz local_30;
     
-    daTornado_c* pfVar2 = (daTornado_c*)fopAcM_SearchByID(mTactWarpID);
-    camera_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
+    daTornado_c* tornado = (daTornado_c*)fopAcM_SearchByID(mTactWarpID);
+    camera_process_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
     shape_angle.y += m03A6;
     current.angle.y = shape_angle.y;
-    if (pfVar2) {
+    if (tornado) {
 #if VERSION > VERSION_DEMO
         if (!checkStateFlg(daSFLG_UNK8_e)) {
             onStateFlg(daSFLG_UNK8_e);
-            pfVar2->current.pos.x = current.pos.x;
-            pfVar2->current.pos.z = current.pos.z;
+            tornado->current.pos.x = current.pos.x;
+            tornado->current.pos.z = current.pos.z;
         }
 #endif
         iVar5 = 0;
         for (int i = 0; i < 11; iVar5++, i++) {
-            if (current.pos.y < pfVar2->getJointYPos(i)) break;
+            if (current.pos.y < tornado->getJointYPos(i)) break;
         }
         if (iVar5 == 11) {
           iVar5 = 10;
         }
-        cLib_chaseF(&current.pos.x, pfVar2->getJointXPos(iVar5), 50.0f);
-        cLib_chaseF(&current.pos.z, pfVar2->getJointZPos(iVar5), 50.0f);
-        local_30.x = pfVar2->current.pos.x;
-        local_30.z = pfVar2->current.pos.z;
+        cLib_chaseF(&current.pos.x, tornado->getJointXPos(iVar5), 50.0f);
+        cLib_chaseF(&current.pos.z, tornado->getJointZPos(iVar5), 50.0f);
+        local_30.x = tornado->current.pos.x;
+        local_30.z = tornado->current.pos.z;
     }
     else {
         local_30.x = current.pos.x;
@@ -2735,23 +2680,23 @@ BOOL daShip_c::procStartModeWarp() {
             speed.y = 0.0f;
             offStateFlg(daSFLG_FLY_e);
             m037A = 1;
-            if (pfVar2 != NULL) {
-                pfVar2->m31c = 1;
+            if (tornado != NULL) {
+                tornado->setScaleOn();
             }
             dKy_get_seacolor(&diff, &amb);
             m03BC.x = 0;
             m03BC.y = shape_angle.y + 0x8000;
             m03BC.z = 0;
-            dComIfGp_particle_set(dPa_name::ID_COMMON_0285, &current.pos, &shape_angle, NULL, 0xFF, &m1984, -1, &diff);
-            dComIfGp_particle_set(dPa_name::ID_COMMON_0285, &current.pos, &m03BC, NULL, 0xFF, &m1998, -1, &diff);
+            dComIfGp_particle_set(dPa_name::ID_AK_JN_SHIPWARPSPLASH00, &current.pos, &shape_angle, NULL, 0xFF, &m1984, -1, &diff);
+            dComIfGp_particle_set(dPa_name::ID_AK_JN_SHIPWARPSPLASH00, &current.pos, &m03BC, NULL, 0xFF, &m1998, -1, &diff);
         }
-        if (pfVar2 != NULL) {
-            pfVar2->current.pos.y = current.pos.y - 700.0f;
+        if (tornado != NULL) {
+            tornado->current.pos.y = current.pos.y - 700.0f;
         }
     }
-    else if (pfVar2 == NULL || pfVar2->mJointScale[10] < 0.8f) {
-        if (pfVar2 != NULL) {
-            pfVar2->current.pos.y -= 12.0f;
+    else if (tornado == NULL || tornado->getSmallScaleEnd() < 0.8f) {
+        if (tornado != NULL) {
+            tornado->current.pos.y -= 12.0f;
         }
         m03BC.y = shape_angle.y + 0x8000;
         cLib_chaseS(&m03A6, 0, 0x40);
@@ -2775,7 +2720,7 @@ BOOL daShip_c::procTactWarp_init() {
     
     mCurMode = MODE_TACT_WARP_e;
     mProc = &daShip_c::procTactWarp;
-    if (m0392 != SHIP_BCK_FN_MAST_OFF2) {
+    if (m0392 != dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e) {
         setPartOffAnime();
     }
     m03A6 = 0;
@@ -2789,20 +2734,17 @@ BOOL daShip_c::procTactWarp_init() {
     m03BC.x = 0;
     m03BC.y = shape_angle.y + 0x8000;
     m03BC.z = 0;
-    dComIfGp_particle_set(dPa_name::ID_COMMON_0285, &current.pos, &shape_angle, NULL, 0xFF, &m1984, -1, amb);
-    dComIfGp_particle_set(dPa_name::ID_COMMON_0285, &current.pos, &m03BC, NULL, 0xFF, &m1998, -1, amb);
+    dComIfGp_particle_set(dPa_name::ID_AK_JN_SHIPWARPSPLASH00, &current.pos, &shape_angle, NULL, 0xFF, &m1984, -1, amb);
+    dComIfGp_particle_set(dPa_name::ID_AK_JN_SHIPWARPSPLASH00, &current.pos, &m03BC, NULL, 0xFF, &m1998, -1, amb);
     return TRUE;
 }
 
 /* 00007684-0000797C       .text procTactWarp__8daShip_cFv */
 BOOL daShip_c::procTactWarp() {
-    BOOL res;
-    int iVar4;
-    
     shape_angle.y += m03A6;
     current.angle.y = shape_angle.y;
-    daTornado_c* mpTornado = (daTornado_c*)fopAcM_SearchByID(mTactWarpID);
-    if (mpTornado == NULL || fpcM_IsCreating(mTactWarpID)) {
+    daTornado_c* tornado = (daTornado_c*)fopAcM_SearchByID(mTactWarpID);
+    if (tornado == NULL || fpcM_IsCreating(mTactWarpID)) {
         if (mTactWarpID == fpcM_ERROR_PROCESS_ID_e) {
             dComIfGp_event_reset();
             m1984.remove();
@@ -2810,46 +2752,41 @@ BOOL daShip_c::procTactWarp() {
             procPaddleMove_init();
             dCam_getBody()->EndEventCamera(fopAcM_GetID(this));
         }
-        res = FALSE;
+        return FALSE;
     }
-    else {
-        if (cLib_chaseS(&m03A6, 0x1C25, 0x40) && (mpTornado->mJointScale[10] > 0.8f)) {
-            speed.y += 1.0f;
-            if (speed.y > 50.0f) {
-                speed.y = 50.0f;
-            }
-            current.pos.y += speed.y;
-            mpTornado->current.pos.y = current.pos.y - 700.0f;
-            m1984.remove();
-            m1998.remove();
+    else if (cLib_chaseS(&m03A6, 0x1C25, 0x40) && tornado->getScaleEnd() > 0.8f) {
+        speed.y += 1.0f;
+        if (speed.y > 50.0f) {
+            speed.y = 50.0f;
         }
-        else {
-            if ((!m037A) && (m03A6 > 0x1000)) {
-                m037A = 1;
-                mpTornado->m31c = 1;
-            }
-        }
-        if (m037A == 1) {
-            cLib_chaseF(&mpTornado->current.pos.y, current.pos.y - 700.0f, 20.0f);
-            iVar4 = 0;
-            for (int i = 0; i < 11; iVar4++, i++) {
-                if (current.pos.y < mpTornado->getJointYPos(i)) break;
-            }
-            if (iVar4 == 11) {
-                iVar4 = 10;
-            }
-              cLib_chaseF(&current.pos.x, mpTornado->getJointXPos(iVar4), 50.0f);
-              cLib_chaseF(&current.pos.z, mpTornado->getJointZPos(iVar4), 50.0f);
-        }
-        if (m037A != 2 && current.pos.y > m03F4 + 5000.0f ) {
-            m037A = 2;
-            dStage_changeScene(mTactWarpPosNum + 0xC5, 0.0f, 0, 0xFF);
-            mDoAud_taktModeMuteOff();
-        }
-        m03BC.y = shape_angle.y + 0x8000;
-        res = TRUE;
+        current.pos.y += speed.y;
+        tornado->current.pos.y = current.pos.y - 700.0f;
+        m1984.remove();
+        m1998.remove();
     }
-    return res;
+    else if (!m037A && m03A6 > 0x1000) {
+        m037A = 1;
+        tornado->setScaleOn();
+    }
+    if (m037A == 1) {
+        cLib_chaseF(&tornado->current.pos.y, current.pos.y - 700.0f, 20.0f);
+        int i = 0;
+        for (; i < 11; i++) {
+            if (current.pos.y < tornado->getJointYPos(i)) break;
+        }
+        if (i == 11) {
+            i = 10;
+        }
+        cLib_chaseF(&current.pos.x, tornado->getJointXPos(i), 50.0f);
+        cLib_chaseF(&current.pos.z, tornado->getJointZPos(i), 50.0f);
+    }
+    if (m037A != 2 && current.pos.y > m03F4 + 5000.0f ) {
+        m037A = 2;
+        dStage_changeScene(mTactWarpPosNum + 0xC5, 0.0f, 0, 0xFF);
+        mDoAud_taktModeMuteOff();
+    }
+    m03BC.y = shape_angle.y + 0x8000;
+    return TRUE;
 }
 
 /* 0000797C-00007A90       .text procWhirlDown_init__8daShip_cFv */
@@ -2860,7 +2797,7 @@ BOOL daShip_c::procWhirlDown_init() {
     speed.y = 0.0f;
     onStateFlg(daSFLG_FLY_e);
     onStateFlg(daSFLG_UNK1000_e);
-    camera_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
+    camera_process_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
     camera->mCamera.Stop();
     cXyz local_38(mWhirlActor->current.pos.x, mWhirlActor->current.pos.y + 2500.0f, mWhirlActor->current.pos.z + 4000.0f);
     camera->mCamera.Set(mWhirlActor->current.pos, local_38);
@@ -2870,7 +2807,7 @@ BOOL daShip_c::procWhirlDown_init() {
 
 /* 00007A90-00007BEC       .text procWhirlDown__8daShip_cFv */
 BOOL daShip_c::procWhirlDown() {  
-    shape_angle.y += (m0408 / (2*M_PI)) * 65536.0f;
+    shape_angle.y += (m0408 / (2*M_PI)) * 0x10000;
     if (mWhirlActor) {
 #if VERSION == VERSION_DEMO
         if (cLib_addCalcPosXZ(&current.pos, mWhirlActor->current.pos, 1.0f, speedF, 10.0f) < 10.0f)
@@ -2901,11 +2838,11 @@ BOOL daShip_c::procStartModeThrow_init() {
     onStateFlg(daSFLG_FLY_e);
     mProc = &daShip_c::procStartModeThrow;
     mCurMode = MODE_START_MODE_THROW_e;
-    if (m0392 != SHIP_BCK_FN_MAST_OFF2) {
+    if (m0392 != dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e) {
         setPartOffAnime();
     }
     m03A6 = l_HIO.throw_return_angle_speed;
-    camera_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
+    camera_process_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
     camera->mCamera.Stop();
     cXyz local_38(current.pos.x + cM_scos(current.angle.y) * 300.0f, 
                   m03F4 + 150.0f, 
@@ -2922,7 +2859,7 @@ BOOL daShip_c::procStartModeThrow() {
     GXColor amb;
     GXColor diff;
     
-    camera_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
+    camera_process_class* camera = dComIfGp_getCamera(dComIfGp_getPlayerCameraID(0));
     shape_angle.y += m03A6;
     camera->mCamera.Set(current.pos, camera->mCamera.Eye());
     if (m037A == 0) {
@@ -2936,51 +2873,46 @@ BOOL daShip_c::procStartModeThrow() {
             amb.g = amb.g * 0.23529412f + 195.0f;
             amb.b = amb.b * 0.23529412f + 195.0f;
             current.pos.y = m03F4;
-            dComIfGp_particle_set(dPa_name::ID_SCENE_82D7, &current.pos, &shape_angle, NULL, 0xFF, NULL, -1, &amb);
-            dComIfGp_particle_set(dPa_name::ID_SCENE_82D8, &current.pos, &shape_angle, NULL, 0xFF, NULL, -1, &amb);
+            dComIfGp_particle_set(dPa_name::ID_IT_SN_FN_SHIBUKI00, &current.pos, &shape_angle, NULL, 0xFF, NULL, -1, &amb);
+            dComIfGp_particle_set(dPa_name::ID_IT_SN_FN_SHIBUKI01, &current.pos, &shape_angle, NULL, 0xFF, NULL, -1, &amb);
             current.pos.y = m03F4 - 50.0f;
         }
     }
-    else {
-        if (cLib_chaseS(&m03A6, 0, 0x100)) {
-            m037A++;
-            if(m037A == 45) {
-                camera->mCamera.Start();
-                camera->mCamera.Reset();
-                current.angle.y = shape_angle.y;
-                dComIfGp_evmng_cutEnd(mEvtStaffId);
-                procPaddleMove_init();
-            }
+    else if (cLib_chaseS(&m03A6, 0, 0x100)) {
+        m037A++;
+        if(m037A == 45) {
+            camera->mCamera.Start();
+            camera->mCamera.Reset();
+            current.angle.y = shape_angle.y;
+            dComIfGp_evmng_cutEnd(mEvtStaffId);
+            procPaddleMove_init();
         }
     }
     return TRUE;
 }
 
 /* 0000804C-000085D8       .text setEffectData__8daShip_cFfs */
-void daShip_c::setEffectData(float param_1, short param_2) {
+void daShip_c::setEffectData(f32 param_1, s16 param_2) {
     static JGeometry::TVec3<f32> wave_l_direction(0.5f, 1.0f, -0.3f);
     static JGeometry::TVec3<f32> wave_r_direction(-0.5f, 1.0f, -0.3f);
     
-    float fVar1;
-    float fVar2;
-    float fVar3;
-    JPABaseEmitter* mEmitter;
+    f32 fVar1;
+    f32 fVar2;
+    f32 fVar3;
+    JPABaseEmitter* emitter;
     GXColor amb;
     GXColor diff;
     
     if (checkStateFlg(daSFLG_FLY_e) && current.pos.y - 40.0f > param_1) {
-        mWaveR.mState = 1;
-        mWaveL.mState = 1;
-        mSplash.mState = 1;
-        mTrack.mState = 1;
+        mWaveR.stop();
+        mWaveL.stop();
+        mSplash.stop();
+        mTrack.stop();
     }
-    else {
-        if (speedF <= 0.0f) {
-            mWaveR.mState = 1;
-            mWaveL.mState = 1;
-            mSplash.mState = 1;
-        }
-        
+    else if (speedF <= 0.0f) {
+        mWaveR.stop();
+        mWaveL.stop();
+        mSplash.stop();
     }
     fVar3 = speedF + 150.0f;
     mEffPos.set(current.pos.x + fVar3 * cM_ssin(shape_angle.y), param_1, current.pos.z + fVar3 * cM_scos(shape_angle.y));
@@ -2990,30 +2922,30 @@ void daShip_c::setEffectData(float param_1, short param_2) {
             if (std::fabsf(speedF) > 3.0f && mFwdVel * speedF > 0.0f) {
                 if (mFwdVel > 11.0f) {
                     if (mWaveL.getEmitter() == NULL) {
-                        mEmitter = dComIfGp_particle_set(dPa_name::ID_COMMON_0037, &mEffPos, &shape_angle, NULL, 0xFF, &mWaveL);
+                        emitter = dComIfGp_particle_set(dPa_name::ID_AK_JN_SHIPWAVE00, &mEffPos, &shape_angle, NULL, 0xFF, &mWaveL);
                         mWaveL.setTimer(20);
-                        if (mEmitter) {
-                            mEmitter->setDirection(wave_l_direction);
+                        if (emitter) {
+                            emitter->setDirection(wave_l_direction);
                         }
                     }
                     if (mWaveR.getEmitter() == NULL) {
-                        mEmitter = dComIfGp_particle_set(dPa_name::ID_COMMON_0037, &mEffPos, &shape_angle, NULL, 0xFF, &mWaveR);
+                        emitter = dComIfGp_particle_set(dPa_name::ID_AK_JN_SHIPWAVE00, &mEffPos, &shape_angle, NULL, 0xFF, &mWaveR);
                         mWaveR.setTimer(20);
-                        if (mEmitter) {
-                            mEmitter->setDirection(wave_r_direction);
+                        if (emitter) {
+                            emitter->setDirection(wave_r_direction);
                         }
                     }
                     if (mSplash.getEmitter() == NULL) {
-                        dComIfGp_particle_set(dPa_name::ID_COMMON_0035, &mEffPos, &shape_angle, NULL, 0xFF, &mSplash);
+                        dComIfGp_particle_set(dPa_name::ID_AK_JN_SHIPSPLASH00, &mEffPos, &shape_angle, NULL, 0xFF, &mSplash);
                     }
                 }
                 if (mTrack.getEmitter() == NULL) {
-                    dComIfGp_particle_setShipTail(dPa_name::ID_COMMON_0036, &current.pos, &shape_angle, NULL, 0, &mTrack);
+                    dComIfGp_particle_setShipTail(dPa_name::ID_AK_JN_SHIPTAIL00, &current.pos, &shape_angle, NULL, 0, &mTrack);
                 }
                 if (checkStateFlg((daSHIP_SFLG)(daSFLG_FLY_e | daSFLG_LAND_e))) {
                     dKy_get_seacolor(&amb, &diff);
-                    mEmitter = dComIfGp_particle_set(dPa_name::ID_COMMON_0034, &mEffPos, &shape_angle, NULL, 0xFF, NULL, -1, &amb);
-                    if (mEmitter) {
+                    emitter = dComIfGp_particle_set(dPa_name::ID_AK_JN_SHIPIMPACT00, &mEffPos, &shape_angle, NULL, 0xFF, NULL, -1, &amb);
+                    if (emitter) {
                         fVar1 = 10.0f;
                         fVar2 = (-(speed.y - -15.0f) / 30.0f) * 50.0f + 10.0f;
                         if (fVar2 < 10.0f) {
@@ -3022,7 +2954,7 @@ void daShip_c::setEffectData(float param_1, short param_2) {
                         else if (fVar2 > 60.0f) {
                             fVar2 = 60.0f;
                         }
-                        mEmitter->setRate(fVar2);
+                        emitter->setRate(fVar2);
                     }
                     seStart(JA_SE_SHIP_JUMP_ALIGHT, &current.pos);
                 }
@@ -3103,8 +3035,8 @@ void daShip_c::incRopeCnt(int lengthChange, int minSegmentLimit) {
     int targetRopeCnt = currRopeCnt + lengthChange;
 
     // Ensure the new segment index is within valid bounds
-    if (targetRopeCnt >= (int)ARRAY_SIZE(mRopeLineSegments)) {
-        targetRopeCnt = ARRAY_SIZE(mRopeLineSegments);
+    if (targetRopeCnt >= ARRAY_SSIZE(mRopeLineSegments)) {
+        targetRopeCnt = ARRAY_SSIZE(mRopeLineSegments);
     }
     else if (targetRopeCnt < minSegmentLimit) {
         targetRopeCnt = minSegmentLimit;
@@ -3145,21 +3077,9 @@ void daShip_c::incRopeCnt(int lengthChange, int minSegmentLimit) {
 
 /* 0000882C-00009314       .text setRopePos__8daShip_cFv */
 void daShip_c::setRopePos() {
-    /* Nonmatching - regalloc */
-    float fVar1;
-    float fVar2;
-    float fVar17;
-
-    cXyz* r4;
-    int iVar11;
-    short sVar14;
-    int sVar12;
-    JPABaseEmitter* emitter;
-    cXyz* r3;
+    int i;
     cXyz* ropeSegments;
     cXyz* currentRopeSegment;
-    short currentRopeSegmentIndex;
-    MtxP pMVar5;
 
     cXyz spF8;
     cXyz spEC;
@@ -3172,7 +3092,7 @@ void daShip_c::setRopePos() {
     static Vec rope_offset = {160.0f, 0.0f, 0.0f};
     static Vec water_drop_scale = {1.5f, 1.0f, 1.5f};
     
-    currentRopeSegmentIndex = mRopeCnt;
+    s16 currentRopeSegmentIndex = mRopeCnt;
     
     if (currentRopeSegmentIndex == 0) {
         currentRopeSegment = mRopeLine.getPos(0);
@@ -3185,7 +3105,7 @@ void daShip_c::setRopePos() {
 
     spF8 = *currentRopeSegment;
 
-    cMtx_multVec(mpSalvageArmModel->getAnmMtx(1), &rope_offset, currentRopeSegment);
+    cMtx_multVec(mpSalvageArmModel->getAnmMtx(VFNCR_JNT_V_CRANE_ROTATION_e), &rope_offset, currentRopeSegment);
 
     if (mProc == &daShip_c::procCraneUp) {
         spEC.set(mpLinkModel->getBaseTRMtx()[0][3] - currentRopeSegment->x, 
@@ -3199,7 +3119,7 @@ void daShip_c::setRopePos() {
         currentRopeSegment--;
         ropeSegments--;
 
-        for (int i = mRopeCnt + -2; i >= 0; i--, currentRopeSegment--, ropeSegments--) {
+        for (i = mRopeCnt + -2; i >= 0; i--, currentRopeSegment--, ropeSegments--) {
             currentRopeSegment->set(*(currentRopeSegment + 1) + spEC);
             ropeSegments->set(cXyz::Zero);
         }
@@ -3208,7 +3128,7 @@ void daShip_c::setRopePos() {
         currentRopeSegment--;
         ropeSegments--;
 
-        for (int i = mRopeCnt + -2; i >= 0; i--, currentRopeSegment--, ropeSegments--) {
+        for (i = mRopeCnt + -2; i >= 0; i--, currentRopeSegment--, ropeSegments--) {
             spF8 = *currentRopeSegment;
 
             if (currentRopeSegment->y < m03F4) {
@@ -3224,8 +3144,7 @@ void daShip_c::setRopePos() {
 
             spEC.set(*currentRopeSegment - *(currentRopeSegment + 1));
 
-            fVar17 = std::sqrtf(spEC.abs2());
-
+            f32 fVar17 = spEC.abs();
             if (fVar17 < 0.01f) {
                 currentRopeSegment->set(*(currentRopeSegment + 1) + l_rope_base_vec);
             }
@@ -3236,8 +3155,8 @@ void daShip_c::setRopePos() {
             *ropeSegments += (*currentRopeSegment - spF8) * 0.05f;
         }
         if (mRopeCnt == 20 && checkStateFlg(daSFLG_UNK10000000_e)) {
-            r4 = mRopeLine.getPos(0);
-            mDoMtx_multVecZero(mpSalvageArmModel->getAnmMtx(1), &spE0);
+            cXyz* r4 = mRopeLine.getPos(0);
+            mDoMtx_multVecZero(mpSalvageArmModel->getAnmMtx(VFNCR_JNT_V_CRANE_ROTATION_e), &spE0);
             spE0 -= *r4;
 
             if (spE0.abs2XZ() < SQUARE(50.0f)) {
@@ -3254,7 +3173,7 @@ void daShip_c::setRopePos() {
                     f2 * cM_scos(shape_angle.y)
                 );
 
-                for (int i = 0; i < 20; i++, currentRopeSegment++) {
+                for (i = 0; i < 20; i++, currentRopeSegment++) {
                     *currentRopeSegment += spD0;
                     spD0 *= 0.95f;
                 }
@@ -3266,24 +3185,24 @@ void daShip_c::setRopePos() {
 
     currentRopeSegment = mRopeLine.getPos(0);
 
+    s16 sVar14;
+    s16 sVar12;
     if (mRopeCnt > 2) {
         spC8 = *currentRopeSegment - *(currentRopeSegment + 1);
         sVar14 = 0;
         sVar12 = 0;
     }
     else {
-        pMVar5 = mpSalvageArmModel->getAnmMtx(1);
         spC8.set(
-            currentRopeSegment->x - pMVar5[0][3],
-            currentRopeSegment->y - pMVar5[1][3],
-            currentRopeSegment->z - pMVar5[2][3]
+            currentRopeSegment->x - mpSalvageArmModel->getAnmMtx(VFNCR_JNT_V_CRANE_ROTATION_e)[0][3],
+            currentRopeSegment->y - mpSalvageArmModel->getAnmMtx(VFNCR_JNT_V_CRANE_ROTATION_e)[1][3],
+            currentRopeSegment->z - mpSalvageArmModel->getAnmMtx(VFNCR_JNT_V_CRANE_ROTATION_e)[2][3]
         );
         sVar14 = 0x7fff;
-        iVar11 = 0x8000 - (m0398 * 2);
-        sVar12 = iVar11 - (0x8000 - mCraneBaseAngle) * ((float)m0398 / (float)mCraneBaseAngle);
+        sVar12 = (0x8000 - (m0398 * 2)) - (0x8000 - mCraneBaseAngle) * ((f32)m0398 / (f32)mCraneBaseAngle);
     }
 
-    fVar17 = mpLinkModel->getBaseTRMtx()[1][3];
+    f32 fVar17 = mpLinkModel->getBaseTRMtx()[1][3];
 
     f32 sin = cM_ssin(shape_angle.y);
     f32 cos = cM_scos(shape_angle.y);
@@ -3292,14 +3211,14 @@ void daShip_c::setRopePos() {
     spBC.z = sin * spC8.x + cos * spC8.z;
     
     mDoMtx_trans(mDoMtx_stack_c::get(), currentRopeSegment->x, currentRopeSegment->y, currentRopeSegment->z);
-    fVar1 = std::sqrtf(spBC.y * spBC.y + spBC.z * spBC.z);
-    s16 z = sVar12 + cM_atan2s(-spBC.x, fVar1);
-    s16 y = shape_angle.y;
-    s16 x = sVar14 + cM_atan2s(spBC.z, spBC.y);
-    mDoMtx_stack_c::ZXYrotM(x, y, z);
+    mDoMtx_stack_c::ZXYrotM(
+        sVar14 + cM_atan2s(spBC.z, spBC.y),
+        shape_angle.y,
+        sVar12 + cM_atan2s(-spBC.x, std::sqrtf(spBC.y * spBC.y + spBC.z * spBC.z))
+    );
     mDoMtx_stack_c::XrotM(-0x4000);
 
-    if (m0392 == SHIP_BCK_FN_MAST_ON2) {
+    if (m0392 == dRes_INDEX_SHIP_BCK_FN_MAST_ON2_e) {
         J3DTransformInfo sp104;
         mpBodyAnm->getAnm()->getTransform(6, &sp104);
         mDoMtx_stack_c::scaleM(sp104.mScale.x, sp104.mScale.y, sp104.mScale.z);
@@ -3307,38 +3226,39 @@ void daShip_c::setRopePos() {
 
     mpLinkModel->setBaseTRMtx(mDoMtx_stack_c::get());
 
-    fVar1 = currentRopeSegment->y;
+    f32 fVar1 = currentRopeSegment->y;
 
     getMaxWaterY(currentRopeSegment);
 
-    fVar2 = currentRopeSegment->y;
+    f32 fVar2 = currentRopeSegment->y;
 
     currentRopeSegment->y = fVar1;
 
     if (fVar2 > currentRopeSegment->y) {
         ropeSegments = currentRopeSegment;
 
+        cXyz* r3;
         r3 = currentRopeSegment;
-        for (int i = 0; i < mRopeCnt; i++, ropeSegments++) {
+        for (i = 0; i < mRopeCnt; i++, ropeSegments++) {
             if (ropeSegments->y <= fVar2) {
                 r3 = ropeSegments;
             }
         }
 
-        m1020.x = r3->x;
-        m1020.y = fVar2;
-        m1020.z = r3->z;
+        mCraneRipplePos.x = r3->x;
+        mCraneRipplePos.y = fVar2;
+        mCraneRipplePos.z = r3->z;
 
         if (mRipple.getEmitter() == NULL) { 
-            dComIfGp_particle_setShipTail(dPa_name::ID_COMMON_0033, &m1020, NULL, &ripple_scale, 0xFF, &mRipple);
+            dComIfGp_particle_setShipTail(dPa_name::ID_AK_JN_HAMON00, &mCraneRipplePos, NULL, &ripple_scale, 0xFF, &mRipple);
 
             if (mRipple.getEmitter() != NULL) {
                 mRipple.setRate(0.0f);
 
                 if (m034F == 0) {
-                    fopKyM_createWpillar(&m1020, 0.7f, 0.7f, 0);
+                    fopKyM_createWpillar(&mCraneRipplePos, 0.7f, 0.7f, 0);
 
-                    seStart(JA_SE_LK_SHIP_CRANE_DROP, &m1020);
+                    seStart(JA_SE_LK_SHIP_CRANE_DROP, &mCraneRipplePos);
 
                     dComIfGp_getVibration().StartShock(3, 1, cXyz(0.0f, 1.0f, 0.0f));
                 }
@@ -3349,13 +3269,13 @@ void daShip_c::setRopePos() {
         if (fVar17 < fVar2 && !m034F && mRopeCnt >= 20) {
             m034F = 20;
 
-            seStart(JA_SE_LK_SHIP_CRANE_LIFTUP, &m1020);
+            seStart(JA_SE_LK_SHIP_CRANE_LIFTUP, &mCraneRipplePos);
 
             if (mCurMode != MODE_CRANE_UP_e) {
                 if (m19AC.getEmitter() == NULL) {
                     ropeSegments = mRopeLine.getPos(0);
 
-                    emitter = dComIfGp_particle_setP1(dPa_name::ID_COMMON_0038, ropeSegments, NULL, NULL, 0xFF, &m19AC);
+                    JPABaseEmitter* emitter = dComIfGp_particle_setP1(dPa_name::ID_IT_JN_LK_NURE_POTA00, ropeSegments, NULL, NULL, 0xFF, &m19AC);
 
                     if(emitter) {
                         emitter->setGlobalParticleScale(1.5f, 1.5f);
@@ -3364,12 +3284,12 @@ void daShip_c::setRopePos() {
                     }
                 }
                 
-                fopKyM_createWpillar(&m1020, 0.5f, 0.7f, 0);
+                fopKyM_createWpillar(&mCraneRipplePos, 0.5f, 0.7f, 0);
                 
                 dComIfGp_getVibration().StartShock(3, 1, cXyz(0.0f, 1.0f, 0.0f));
                 
                 if (m19C0.getEmitter() == NULL) {
-                    emitter = dComIfGp_particle_setShipTail(dPa_name::ID_COMMON_0033, &m1074, NULL, &ripple_scale, 0xFF, &m19C0);
+                    JPABaseEmitter* emitter = dComIfGp_particle_setShipTail(dPa_name::ID_AK_JN_HAMON00, &m1074, NULL, &ripple_scale, 0xFF, &m19C0);
                     
                     if (emitter) {
                         emitter->setVolumeSize(30);
@@ -3395,8 +3315,8 @@ void daShip_c::setRopePos() {
 
 /* 00009314-00009384       .text getAnglePartRate__8daShip_cFv */
 f32 daShip_c::getAnglePartRate() {
-    float fVar1;
-    if (m0392 == SHIP_BCK_FN_MAST_OFF2) {
+    f32 fVar1;
+    if (m0392 == dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e) {
         fVar1 = 0.33333334f * (3.0f - mpBodyAnm->getFrame());
     }
     else {
@@ -3429,10 +3349,10 @@ void daShip_c::setTornadoActor() {
         if (m0404 < 0.0f) {
             m0404 = 0.0f;
         }
-        daTornado_c* pfVar2 = mTornadoActor;
-        float dx = pfVar2->getJointXPos(0) - current.pos.x;
-        float dz = pfVar2->getJointZPos(0) - current.pos.z;
-        float distXZ = std::sqrtf(dx * dx + dz * dz);
+        daTornado_c* tornado = mTornadoActor;
+        f32 dx = tornado->getJointXPos(0) - current.pos.x;
+        f32 dz = tornado->getJointZPos(0) - current.pos.z;
+        f32 distXZ = std::sqrtf(dx * dx + dz * dz);
         if (!checkStateFlg(daSFLG_UNK1000_e) && distXZ < 3500.0f) {
             if(daPy_getPlayerLinkActorClass()->shipSpecialDemoStart()) {
                 procTornadoUp_init();
@@ -3469,83 +3389,82 @@ void daShip_c::setWhirlActor() {
 
 /* 00009790-00009B4C       .text setHeadAnm__8daShip_cFv */
 void daShip_c::setHeadAnm() {
-    s32 newFileIndex = -1;
-    float speed;
-    float morph;
-
+    int newFileIndex = -1;
     if (dComIfGp_event_runCheck()) {
         if (mEvtStaffId == -1 &&
             (dComIfGp_evmng_startCheck("SV_TALK_P1_1ST") ||
              dComIfGp_evmng_startCheck("SV_TALK_P1_2ND") ||
              dComIfGp_evmng_startCheck("SV_TALK_P4_1ST"))) {
-            newFileIndex = SHIP_BCK_KYAKKAN1;
-        } else if (m03B4 == SHIP_BCK_KYAKKAN1 || m03B4 == SHIP_BCK_DAMAGE1) {
-            newFileIndex = SHIP_BCK_FN_LOOK_L;
+            newFileIndex = dRes_INDEX_SHIP_BCK_KYAKKAN1_e;
+        } else if (m03B4 == dRes_INDEX_SHIP_BCK_KYAKKAN1_e || m03B4 == dRes_INDEX_SHIP_BCK_DAMAGE1_e) {
+            newFileIndex = dRes_INDEX_SHIP_BCK_FN_LOOK_L_e;
         }
     } 
     else if (dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e)) { 
-        if (dComIfGp_checkPlayerStatus0(0, daPyStts0_BOW_AIM_e | daPyStts0_UNK2000_e | daPyStts0_HOOKSHOT_AIM_e | daPyStts0_BOOMERANG_AIM_e | daPyStts0_TELESCOPE_LOOK_e) || 
+        if (dComIfGp_checkPlayerStatus0(0, daPyStts0_BOW_AIM_e | daPyStts0_SUBJECT_e | daPyStts0_HOOKSHOT_AIM_e | daPyStts0_BOOMERANG_AIM_e | daPyStts0_TELESCOPE_LOOK_e) || 
             dComIfGp_checkPlayerStatus1(0, daPyStts1_PICTO_BOX_AIM_e) || 
             mCurMode == 9) {
-            newFileIndex = SHIP_BCK_KYAKKAN1;
+            newFileIndex = dRes_INDEX_SHIP_BCK_KYAKKAN1_e;
         } 
         else if (
 #if VERSION > VERSION_DEMO
-                (!dComIfGs_isEventBit(dSv_event_flag_c::UNK_3910) || dComIfGs_isEventBit(dSv_event_flag_c::UNK_2D02)) &&
+                (!dComIfGs_isEventBit(dSv_event_flag_c::UNK_3910) || dComIfGs_isEventBit(dSv_event_flag_c::ZELDA_AWAKENED)) &&
 #endif
                  (mSph.ChkTgHit() || mCyl[0].ChkTgHit() ||
                   mCyl[1].ChkTgHit() || mCyl[2].ChkTgHit())) {
-            m03B4 = SHIP_BCK_FN_LOOK_L;
-            newFileIndex = SHIP_BCK_DAMAGE1;
+            m03B4 = dRes_INDEX_SHIP_BCK_FN_LOOK_L_e;
+            newFileIndex = dRes_INDEX_SHIP_BCK_DAMAGE1_e;
         } 
-        else if (m03B4 != SHIP_BCK_DAMAGE1 || std::fabsf(mpHeadAnm->getPlaySpeed()) < 0.01f) {
-            newFileIndex = SHIP_BCK_FN_LOOK_L;
+        else if (m03B4 != dRes_INDEX_SHIP_BCK_DAMAGE1_e || std::fabsf(mpHeadAnm->getPlaySpeed()) < 0.01f) {
+            newFileIndex = dRes_INDEX_SHIP_BCK_FN_LOOK_L_e;
         }
     } 
-    else {
-        if (
+    else if (
 #if VERSION > VERSION_DEMO
-            (!dComIfGs_isEventBit(dSv_event_flag_c::UNK_3910) || dComIfGs_isEventBit(dSv_event_flag_c::UNK_2D02)) &&
+        (!dComIfGs_isEventBit(dSv_event_flag_c::UNK_3910) || dComIfGs_isEventBit(dSv_event_flag_c::ZELDA_AWAKENED)) &&
 #endif
-            (mSph.ChkTgHit() || mCyl[0].ChkTgHit() ||
-             mCyl[1].ChkTgHit() || mCyl[2].ChkTgHit())) {
-            m03B4 = SHIP_BCK_FN_LOOK_L;
-            newFileIndex = SHIP_BCK_DAMAGE1;
-        } 
-        else if (m03B4 == SHIP_BCK_DAMAGE1 || m03B4 == SHIP_BCK_AKIBI1) {
-            if (mpHeadAnm->getPlaySpeed() < 0.01f) {
-                newFileIndex = SHIP_BCK_FN_LOOK_L;
-            }
-        } 
-        else if ((m03B4 == SHIP_BCK_FN_LOOK_L || m03B4 == SHIP_BCK_FN_LOOK_R) && 
-                 std::fabsf(mpHeadAnm->getPlaySpeed()) < 0.01f && 
-                 cM_rnd() < 0.4f && (g_Counter.mTimer & 0x1FF) == 0x1FF && 
-#if VERSION > VERSION_DEMO
-                 (!dComIfGs_isEventBit(dSv_event_flag_c::UNK_3910) || dComIfGs_isEventBit(dSv_event_flag_c::UNK_2D02)) &&
-#endif
-                 !checkStateFlg(daSFLG_UNK40000000_e)) {
-            newFileIndex = SHIP_BCK_AKIBI1;
-        } 
-        else if (m03B4 != SHIP_BCK_FN_LOOK_R) {
-            newFileIndex = SHIP_BCK_FN_LOOK_L;
+        (mSph.ChkTgHit() || mCyl[0].ChkTgHit() || mCyl[1].ChkTgHit() || mCyl[2].ChkTgHit())
+    ) {
+        m03B4 = dRes_INDEX_SHIP_BCK_FN_LOOK_L_e;
+        newFileIndex = dRes_INDEX_SHIP_BCK_DAMAGE1_e;
+    } 
+    else if (m03B4 == dRes_INDEX_SHIP_BCK_DAMAGE1_e || m03B4 == dRes_INDEX_SHIP_BCK_AKIBI1_e) {
+        if (mpHeadAnm->getPlaySpeed() < 0.01f) {
+            newFileIndex = dRes_INDEX_SHIP_BCK_FN_LOOK_L_e;
         }
+    } 
+    else if (
+        (m03B4 == dRes_INDEX_SHIP_BCK_FN_LOOK_L_e || m03B4 == dRes_INDEX_SHIP_BCK_FN_LOOK_R_e) && 
+        std::fabsf(mpHeadAnm->getPlaySpeed()) < 0.01f && 
+        cM_rnd() < 0.4f && (g_Counter.mTimer & 0x1FF) == 0x1FF && 
+#if VERSION > VERSION_DEMO
+        (!dComIfGs_isEventBit(dSv_event_flag_c::UNK_3910) || dComIfGs_isEventBit(dSv_event_flag_c::ZELDA_AWAKENED)) &&
+#endif
+        !checkStateFlg(daSFLG_UNK40000000_e)
+    ) {
+        newFileIndex = dRes_INDEX_SHIP_BCK_AKIBI1_e;
+    } 
+    else if (m03B4 != dRes_INDEX_SHIP_BCK_FN_LOOK_R_e) {
+        newFileIndex = dRes_INDEX_SHIP_BCK_FN_LOOK_L_e;
     }
 
     if (m03B4 != newFileIndex && newFileIndex != -1) {
-        if (newFileIndex == SHIP_BCK_AKIBI1) {
+        f32 speed;
+        f32 morf;
+        if (newFileIndex == dRes_INDEX_SHIP_BCK_AKIBI1_e) {
             speed = 1.0f;
-            morph = 5.0f;
+            morf = 5.0f;
         } 
-        else if (newFileIndex == SHIP_BCK_DAMAGE1) {
+        else if (newFileIndex == dRes_INDEX_SHIP_BCK_DAMAGE1_e) {
             speed = 1.0f;
-            morph = 0.0f;
+            morf = 0.0f;
         }
         else {
             speed = 0.0f;
-            morph = 5.0f;
+            morf = 5.0f;
         }
         m03B4 = newFileIndex;
-        mpHeadAnm->setAnm((J3DAnmTransform *)dComIfG_getObjectRes(l_arcName, m03B4), 0, morph, speed, 0.0f, -1.0f, NULL);
+        mpHeadAnm->setAnm((J3DAnmTransform *)dComIfG_getObjectRes(l_arcName, m03B4), 0, morf, speed, 0.0f, -1.0f, NULL);
     }
 }
 
@@ -3595,8 +3514,8 @@ BOOL daShip_c::execute() {
             mStickMAng = 0;
         }
         else {
-            mStickMVal = g_mDoCPd_cpadInfo[0].mMainStickValue;
-            mStickMAng = g_mDoCPd_cpadInfo[0].mMainStickAngle + 0x8000;
+            mStickMVal = CPad_GET_STICK_VALUE(0);
+            mStickMAng = CPad_GET_STICK_ANGLE(0) + 0x8000;
         }
         mEvtStaffId = -1;
     }
@@ -3633,24 +3552,22 @@ BOOL daShip_c::execute() {
                 procTalk_init();
             }
         }
-        else { 
-            if (dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e) && checkOutRange()) {
-                if (checkStateFlg(daSFLG_FLY_e)) {
-                    cLib_addCalcAngleS2(&shape_angle.y, m038C, 8, m038E);
-                    cLib_addCalcAngleS2(&m038E, 0x1800, 8, 0x200);
-                    current.angle.y = shape_angle.y;
-                }
-                else {
-                    eventInfo.onCondition(dEvtCnd_CANTALK_e);
-                    fopAcM_orderSpeakEvent(this);
-                }
+        else if (dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e) && checkOutRange()) {
+            if (checkStateFlg(daSFLG_FLY_e)) {
+                cLib_addCalcAngleS2(&shape_angle.y, m038C, 8, m038E);
+                cLib_addCalcAngleS2(&m038E, 0x1800, 8, 0x200);
+                current.angle.y = shape_angle.y;
             }
             else {
-                if (checkOutRange()) {
-                    firstDecrementShipSpeed(0.0f);   
-                }
                 eventInfo.onCondition(dEvtCnd_CANTALK_e);
+                fopAcM_orderSpeakEvent(this);
             }
+        }
+        else {
+            if (checkOutRange()) {
+                firstDecrementShipSpeed(0.0f);   
+            }
+            eventInfo.onCondition(dEvtCnd_CANTALK_e);
         }
     }
 
@@ -3669,7 +3586,7 @@ BOOL daShip_c::execute() {
         procCraneUp_init();
     }
 
-    short sVar26;
+    s16 sVar26;
     sVar26 = m0366;
 
     if (mAnmTransform) {
@@ -3709,27 +3626,24 @@ BOOL daShip_c::execute() {
             !dComIfGp_event_runCheck()
         ) {
             if (mTornadoActor) {
-                short sVar16;
+                s16 sVar16;
                 sVar16 = shape_angle.y;
-                cLib_addCalcAngleS(&shape_angle.y, m040C * 10430.378f + 20480.0f, 5, 0x2000, 0x200);
+                cLib_addCalcAngleS(&shape_angle.y, RAD2S(m040C) + 0x5000, 5, 0x2000, 0x200);
                 setControllAngle(getAimControllAngle(sVar16));
                 current.angle.y = shape_angle.y;
             }
-            else {
-                if (mWhirlActor) {
-                    s16 sVar16;
-                    sVar16 = shape_angle.y;
-                    s16 sVar5;
-                    if (m0352) {
-                        sVar5 = m040C * 10430.378f + 20480.0f;
-                    }
-                    else {         
-                        sVar5 = m040C * 10430.378f + 32768.0f;
-                    }
-                    cLib_addCalcAngleS(&shape_angle.y, sVar5, 5, 0x2000, 0x200);
-                    setControllAngle(getAimControllAngle(sVar16));
-                    current.angle.y = shape_angle.y;
+            else if (mWhirlActor) {
+                s16 sVar16 = shape_angle.y;
+                s16 sVar5;
+                if (m0352) {
+                    sVar5 = RAD2S(m040C) + 0x5000;
                 }
+                else {         
+                    sVar5 = RAD2S(m040C) + 0x8000;
+                }
+                cLib_addCalcAngleS(&shape_angle.y, sVar5, 5, 0x2000, 0x200);
+                setControllAngle(getAimControllAngle(sVar16));
+                current.angle.y = shape_angle.y;
             }
         }
         s16 sVar16;
@@ -3761,7 +3675,6 @@ BOOL daShip_c::execute() {
         cLib_chaseS(&m03B8, 0x4E8, 0x80);
     }
 
-    float fVar4;
     if (mCurMode != 12 && mCurMode != 15) {
         if (mCurMode != 7 && mCurMode != MODE_CRANE_UP_e) {
             if (
@@ -3782,20 +3695,21 @@ BOOL daShip_c::execute() {
             }
             if (!dComIfGp_event_runCheck() && !checkStateFlg(daSFLG_FLY_e) && checkForceMove()) {
                 speedF = prev_speedF;
+                f32 targetSpeed;
                 if (mTornadoActor) {
-                    fVar4 = m0404 * 40.0f + 30.0f;
-                    if (!dComIfGp_checkPlayerStatus0(0, daPyStts0_BOW_AIM_e) || !dComIfGp_checkCameraAttentionStatus(0, 0x20)) {
-                        fVar4 *= 1.2f;
+                    targetSpeed = m0404 * 40.0f + 30.0f;
+                    if (!dComIfGp_checkPlayerStatus0(0, daPyStts0_BOW_AIM_e) || !dComIfGp_checkCameraAttentionStatus(0, dCamAttnStts_00000020_e)) {
+                        targetSpeed *= 1.2f;
                     }
                 }
                 else {
-                    fVar4 = m0404 * 30.0f + 10.0f;
+                    targetSpeed = m0404 * 30.0f + 10.0f;
                     // Bug? This room check assumes we're on the sea without checking?
                     if (dComIfGs_getBombNum() == 0 && fopAcM_GetRoomNo(this) == dIsleRoom_OutsetIsland_e) {
-                          fVar4 *= 1.2f;
+                        targetSpeed *= 1.2f;
                     }
                 }
-                firstDecrementShipSpeed(fVar4);
+                firstDecrementShipSpeed(targetSpeed);
             }
 
             shape_angle.y += m03B8;
@@ -3819,7 +3733,7 @@ BOOL daShip_c::execute() {
             }
             else if (checkForceMove() && !dComIfGp_event_runCheck()) {
                 if (mTornadoActor) {
-                    if (!dComIfGp_checkPlayerStatus0(0, daPyStts0_BOW_AIM_e) || !dComIfGp_checkCameraAttentionStatus(0, 0x20)) {
+                    if (!dComIfGp_checkPlayerStatus0(0, daPyStts0_BOW_AIM_e) || !dComIfGp_checkCameraAttentionStatus(0, dCamAttnStts_00000020_e)) {
                         prev_speedF = 25.0f;
                     }
                     else {
@@ -3842,7 +3756,7 @@ BOOL daShip_c::execute() {
                 
                 m040C += m0408;
 
-                BOOL r23; // BUG: this var is never initialized to FALSE
+                BOOL r23; // @bug: this var is never initialized to FALSE
                 if (mTornadoActor) {
                     current.pos.x = mTornadoActor->current.pos.x + (m0400 * cM_fsin(m040C));
                     current.pos.z = mTornadoActor->current.pos.z + (m0400 * cM_fcos(m040C));
@@ -3860,8 +3774,7 @@ BOOL daShip_c::execute() {
                 }
                 if (r23) {
                     cXyz sp114(current.pos - old.pos);
-                    f32 dVar27;
-                    dVar27 = sp114.absXZ();
+                    f32 dVar27 = sp114.absXZ();
                     if (dVar27 > 1.0f) {
                         prev_speedF = speedF / dVar27;
                         current.pos.x = old.pos.x + sp114.x * prev_speedF;
@@ -3876,7 +3789,6 @@ BOOL daShip_c::execute() {
                 fopAcM_posMove(this, mStts.GetCCMoveP());
                 if (dComIfGp_event_runCheck()) {
                     m1044 = cXyz::Zero;
-                    
                 }
                 else {
                     cXyz sp108;
@@ -3888,7 +3800,6 @@ BOOL daShip_c::execute() {
                     }
                     else {
                         cLib_addCalcPosXZ(&m1044, cXyz::Zero, 0.05f, 0.1f, 0.02f);
-
                     }
                     current.pos += m1044;
                 }
@@ -3938,8 +3849,8 @@ BOOL daShip_c::execute() {
 
     f32 diff = m03F4 - current.pos.y;
 
-    mTrack.mBaseY = m03F4;
-    mTrack.mMinY = m03F8;
+    mTrack.setWaterY(m03F4);
+    mTrack.setWaterFlatY(m03F8);
 
     s16 sp12;
     s16 sp10;
@@ -3976,21 +3887,21 @@ BOOL daShip_c::execute() {
     
     mDoMtx_stack_c::ZXYrotM(shape_angle.x, shape_angle.y, shape_angle.z);
     
-    J3DModel* mModel1;
-    J3DModel* mModel2;
-    mModel1 = mpBodyAnm->getModel();
-    mModel2 = mpHeadAnm->getModel(); 
+    J3DModel* model1;
+    J3DModel* model2;
+    model1 = mpBodyAnm->getModel();
+    model2 = mpHeadAnm->getModel(); 
     
-    mModel1->setBaseTRMtx(mDoMtx_stack_c::get());
+    model1->setBaseTRMtx(mDoMtx_stack_c::get());
     mpBodyAnm->calc();
     
     setHeadAnm();
     
-    mModel2->setBaseTRMtx(mModel1->getAnmMtx(4));
+    model2->setBaseTRMtx(model1->getAnmMtx(FN_BODY_JNT_J_FN_GATTAI_e));
     mpHeadAnm->calc();
 
     if (mPart == PART_CRANE_e) {
-        if (m0392 == SHIP_BCK_FN_MAST_OFF2) {
+        if (m0392 == dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e) {
             f32 rate = getAnglePartRate();
             m0398 = rate * mCraneBaseAngle;
             m039C *= getAnglePartRate();
@@ -3998,12 +3909,12 @@ BOOL daShip_c::execute() {
         }
         mpSalvageArmModel->calc();
         setRopePos();
-        mDoMtx_multVecZero(mpSalvageArmModel->getAnmMtx(1), &m102C);
+        mDoMtx_multVecZero(mpSalvageArmModel->getAnmMtx(VFNCR_JNT_V_CRANE_ROTATION_e), &m102C);
         if (mProc == &daShip_c::procCrane || mProc == &daShip_c::procCraneUp) {
-            m0434 = mRopeLine.getPos(0);
+            mCraneTop = mRopeLine.getPos(0);
         }
         else {
-            m0434 = NULL;
+            mCraneTop = NULL;
         }
     }
     else {
@@ -4013,27 +3924,26 @@ BOOL daShip_c::execute() {
 
         mRopeCnt = 0;
 
-        m0434 = NULL;
+        mCraneTop = NULL;
 
         if (mPart == PART_CANNON_e) {
-            mDoMtx_multVecZero(mpCannonModel->getAnmMtx(2), &m1038);
+            mDoMtx_multVecZero(mpCannonModel->getAnmMtx(VFNCN_JNT_CANON2_e), &m1038);
             
             if (mProc != &daShip_c::procCannon) {
-                m0396 = getAnglePartRate() * 16384.0f;
+                m0396 = getAnglePartRate() * 0x4000;
                 m0394 *= getAnglePartRate();
-            
             }
             
             mpCannonModel->calc();
             
             if (m037A == 30) {
                 cXyz spE4;
-                cMtx_multVec(mpCannonModel->getAnmMtx(2), &l_cannon_top, &spE4);
+                cMtx_multVec(mpCannonModel->getAnmMtx(VFNCN_JNT_CANON2_e), &l_cannon_top, &spE4);
 
                 csXyz sp1C;
                 sp1C.set(getCannonAngleX(), getCannonAngleY(), shape_angle.z);
 
-                daBomb_c* bomb = (daBomb_c *)fopAcM_fastCreate(PROC_BOMB, daBomb_c::prm_make(daBomb_c::STATE_4, FALSE, TRUE), &spE4, tevStr.mRoomNo, &sp1C);
+                daBomb_c* bomb = (daBomb_c *)fopAcM_fastCreate(fpcNm_BOMB_e, daBomb_c::prm_make(daBomb_c::STATE_4, FALSE, TRUE), &spE4, tevStr.mRoomNo, &sp1C);
 
                 if (bomb) {
                     dCam_getBody()->ForceLockOn(fpcM_GetID(bomb));
@@ -4059,14 +3969,14 @@ BOOL daShip_c::execute() {
         }
     }
 
-    cMtx_multVec(mModel1->getAnmMtx(10), &l_tiller_top_offset, &mTillerTopPos);
+    cMtx_multVec(model1->getAnmMtx(FN_BODY_JNT_J_FN_STEER1_e), &l_tiller_top_offset, &mTillerTopPos);
 
     daGrid_c* grid;
-    MtxP mMtx = mModel1->getAnmMtx(7);
+    MtxP mtx = model1->getAnmMtx(FN_BODY_JNT_J_FN_SAIL1_e);
 
-    m0444.x = mMtx[0][3];
-    m0444.y = mMtx[1][3];
-    m0444.z = mMtx[2][3];
+    m0444.x = mtx[0][3];
+    m0444.y = mtx[1][3];
+    m0444.z = mtx[2][3];
 
     cXyz spD8;
     grid = mpGrid;
@@ -4077,18 +3987,14 @@ BOOL daShip_c::execute() {
         mpGrid->current.pos = m0444;
         mpGrid->current.angle = shape_angle;
 
-        cMtx_multVecSR(mMtx, &top_offset, &spD8);
+        cMtx_multVecSR(mtx, &top_offset, &spD8);
         mpGrid->scale.y = spD8.abs() / 365.0f;
 
-        cMtx_multVecSR(mModel1->getAnmMtx(8), &XZ_top_offset, &spD8);
-        grid->m2200 = 1.0f - (spD8.abs() / 265.0f); // No idea why this is generating an extra lwz instruction for loading mpGrid when the instructions above don't
+        cMtx_multVecSR(model1->getAnmMtx(FN_BODY_JNT_J_FN_SAIL2_e), &XZ_top_offset, &spD8);
+        grid->field_0x2200 = 1.0f - (spD8.abs() / 265.0f); // No idea why this is generating an extra lwz instruction for loading mpGrid when the instructions above don't
 
         if (mTornadoActor) {
-#if VERSION == VERSION_DEMO
-            mpGrid->force_calc_wind_rel_angle(REG4_S(5));
-#else
-            mpGrid->force_calc_wind_rel_angle(0x3000);
-#endif
+            mpGrid->force_calc_wind_rel_angle(DEMO_SELECT(REG4_S(5), 0x3000));
         }
     }
 
@@ -4098,10 +4004,10 @@ BOOL daShip_c::execute() {
     iVar6 = abs(iVar23);
     iVar23 *= m0366;
 
-    if (iVar23 > 0 && (float)iVar6 > 420.00003f) {
+    if (iVar23 > 0 && (f32)iVar6 > 420.00003f) {
         seStart(JA_SE_LK_SHIP_RUDDER_OUT, &mTillerTopPos);
     }
-    else if (iVar23 < 0 && (float)iVar6 > 525.0f) {
+    else if (iVar23 < 0 && (f32)iVar6 > 525.0f) {
         seStart(JA_SE_LK_SHIP_RUDDER_OUT, &mTillerTopPos);
     }
 
@@ -4117,9 +4023,9 @@ BOOL daShip_c::execute() {
     }
     
     // This should probably use the mDoMtx_multVecZero inline, but it's not getting inlined
-    // mDoMtx_multVecZero(mModel2->getAnmMtx(16), &eyePos);
+    // mDoMtx_multVecZero(model2->getAnmMtx(16), &eyePos);
     MtxP jnt_mtx;
-    jnt_mtx = mModel2->getAnmMtx(16);
+    jnt_mtx = model2->getAnmMtx(FN_HEAD_H_JNT_J_FN_ME_L_e);
     eyePos.x = jnt_mtx[0][3];
     eyePos.y = jnt_mtx[1][3];
     eyePos.z = jnt_mtx[2][3];
@@ -4144,14 +4050,14 @@ BOOL daShip_c::execute() {
         spC0 = *m0428 - eyePos;
         r23_2 = TRUE;
     } 
-    else if ((mCurMode == 10 || mCurMode == 11) && m0434 && mRopeCnt > 0) {
-            spC0 = *m0434 - eyePos;
-            r23_2 = TRUE;
+    else if ((mCurMode == 10 || mCurMode == 11) && mCraneTop && mRopeCnt > 0) {
+        spC0 = *mCraneTop - eyePos;
+        r23_2 = TRUE;
     }
     else if (mCurMode == 8 || distXz > 125.0f) {
         if (
             (!dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e) &&
-            (!dComIfGs_isEventBit(dSv_event_flag_c::UNK_3910) || dComIfGs_isEventBit(dSv_event_flag_c::UNK_2D02))) &&
+            (!dComIfGs_isEventBit(dSv_event_flag_c::UNK_3910) || dComIfGs_isEventBit(dSv_event_flag_c::ZELDA_AWAKENED))) &&
             dComIfGp_getMiniGameType() != 1
         ) {
 #if VERSION == VERSION_DEMO
@@ -4172,12 +4078,10 @@ BOOL daShip_c::execute() {
             if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_1980) || !dComIfGs_isEventBit(dSv_event_flag_c::UNK_0902)) {
                 attention_info.flags = fopAc_Attn_ACTION_SHIP_e;
             }
-            else {
-                if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A80)) {
-                    cXyz* windVec = dKyw_get_wind_vec();
-                    if (abs(cM_atan2s(windVec->x, windVec->z)) < 0x1000) {
-                        attention_info.flags = fopAc_Attn_ACTION_SHIP_e;
-                    }
+            else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_0A80)) {
+                cXyz* windVec = dKyw_get_wind_vec();
+                if (abs(cM_atan2s(windVec->x, windVec->z)) < 0x1000) {
+                    attention_info.flags = fopAc_Attn_ACTION_SHIP_e;
                 }
             }
         }
@@ -4242,7 +4146,7 @@ BOOL daShip_c::execute() {
     }
     if (
         (dComIfGs_isEventBit(dSv_event_flag_c::UNK_2D10) && !daPy_getPlayerLinkActorClass()->checkMasterSwordEquip()) ||
-        (dComIfGs_isEventBit(dSv_event_flag_c::UNK_3804) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_2D02)) ||
+        (dComIfGs_isEventBit(dSv_event_flag_c::HYRULE_COURTYARD_CUTSCENE) && !dComIfGs_isEventBit(dSv_event_flag_c::ZELDA_AWAKENED)) ||
         (dComIfGs_isEventBit(dSv_event_flag_c::UNK_3E10) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_3F80))
     ) {
         attention_info.flags &= ~fopAc_Attn_ACTION_SHIP_e;
@@ -4253,7 +4157,7 @@ BOOL daShip_c::execute() {
         if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_1E40) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_3840)) {
             mNextMessageNo = 0x168c;
         }
-        else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_2D02) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_3201)) {
+        else if (dComIfGs_isEventBit(dSv_event_flag_c::ZELDA_AWAKENED) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_3201)) {
             mNextMessageNo = 0x1645;
         }
         else if (dComIfGs_isEventBit(dSv_event_flag_c::UNK_1820) && !dComIfGs_isEventBit(dSv_event_flag_c::UNK_3380)) {
@@ -4310,16 +4214,16 @@ BOOL daShip_c::execute() {
     mFwdVel += (m1044.x * cM_ssin(current.angle.y) + m1044.z * cM_scos(current.angle.y));
     
     if (std::fabsf(mFwdVel) <= 0.01f || prev_fwdvel * mFwdVel < 0.0f || mFwdVel * speedF < 0.0f) {
-        mWaveL.mState = 1;
-        mWaveR.mState = 1;
-        mSplash.mState = 1;
-        mTrack.mState = 1;
+        mWaveL.stop();
+        mWaveR.stop();
+        mSplash.stop();
+        mTrack.stop();
     }
 
     setEffectData(m03F4, sp10);
 
-    float sin = cM_ssin(shape_angle.y);
-    float cos = cM_scos(shape_angle.y);
+    f32 sin = cM_ssin(shape_angle.y);
+    f32 cos = cM_scos(shape_angle.y);
     
     dCcD_Cyl* cyl = mCyl;
         
@@ -4338,7 +4242,7 @@ BOOL daShip_c::execute() {
         }
     }
 
-    cMtx_multVec(mpHeadAnm->getModel()->getAnmMtx(8), &sph_offset, &sp9C);
+    cMtx_multVec(mpHeadAnm->getModel()->getAnmMtx(FN_HEAD_H_JNT_J_FN_ATAMA_e), &sph_offset, &sp9C);
 
     if (dComIfGp_checkPlayerStatus0(0, daPyStts0_SHIP_RIDE_e)) {
         mSph.SetTgGrp(cCcD_TgSPrm_IsPlayer_e);
@@ -4359,7 +4263,6 @@ BOOL daShip_c::execute() {
     if (mPart == PART_STEER_e) {
         dComIfGp_setPlayerStatus1(0, daPyStts1_SAIL_e);
         mDoAud_setShipSailState(1);
-        
     }
     else {
         dComIfGp_clearPlayerStatus1(0, daPyStts1_SAIL_e);
@@ -4397,7 +4300,7 @@ BOOL daShip_c::shipDelete() {
     mDoAud_seDeleteObject(&mTillerTopPos);
     mDoAud_seDeleteObject(&m0444);
     mDoAud_seDeleteObject(&m102C);
-    mDoAud_seDeleteObject(&m1020);
+    mDoAud_seDeleteObject(&mCraneRipplePos);
     mDoAud_seDeleteObject(&m1038);
     dComIfGp_clearPlayerStatus1(0, daPyStts1_SAIL_e);
     dComIfG_resDelete(&mPhs, l_arcName);
@@ -4415,12 +4318,12 @@ BOOL daShip_c::createHeap() {
     J3DModelData* modelData;
     
     if (checkStateFlg(daSFLG_SAIL_ON_e)) {
-        m0392 = SHIP_BCK_FN_MAST_ON2;
+        m0392 = dRes_INDEX_SHIP_BCK_FN_MAST_ON2_e;
     }
     else {
-        m0392 = SHIP_BCK_FN_MAST_OFF2;
+        m0392 = dRes_INDEX_SHIP_BCK_FN_MAST_OFF2_e;
     }
-    modelData = (J3DModelData *)dComIfG_getObjectRes(l_arcName, SHIP_BDL_FN_BODY);
+    modelData = (J3DModelData *)dComIfG_getObjectRes(l_arcName, dRes_INDEX_SHIP_BDL_FN_BODY_e);
     JUT_ASSERT(DEMO_SELECT(6969, 7004), modelData != NULL);
 
     mpBodyAnm = new mDoExt_McaMorf(
@@ -4432,12 +4335,12 @@ BOOL daShip_c::createHeap() {
 
     if (mpBodyAnm && mpBodyAnm->getModel()) {
         J3DModel* pModel = mpBodyAnm->getModel();
-        J3DSkinDeform* mSkinDeform = new J3DSkinDeform();
-        if (mSkinDeform == NULL) {
+        J3DSkinDeform* skinDeform = new J3DSkinDeform();
+        if (skinDeform == NULL) {
             return FALSE;
         }
 
-        if (pModel->setSkinDeform(mSkinDeform, 1) != J3DErrType_Success) {
+        if (pModel->setSkinDeform(skinDeform, 1) != J3DErrType_Success) {
             return FALSE;
         }
     }
@@ -4445,7 +4348,7 @@ BOOL daShip_c::createHeap() {
         return FALSE;
     }
 
-    modelData = (J3DModelData *)dComIfG_getObjectRes(l_arcName, SHIP_BDL_VFNCN);
+    modelData = (J3DModelData *)dComIfG_getObjectRes(l_arcName, dRes_INDEX_SHIP_BDL_VFNCN_e);
     JUT_ASSERT(DEMO_SELECT(7006, 7041), modelData != NULL);
     mpCannonModel = mDoExt_J3DModel__create(modelData, 0x80000, 0x11000002);
     
@@ -4453,7 +4356,7 @@ BOOL daShip_c::createHeap() {
         return FALSE;
     }
 
-    modelData = (J3DModelData *)dComIfG_getObjectRes(l_arcName, SHIP_BDL_VFNCR);
+    modelData = (J3DModelData *)dComIfG_getObjectRes(l_arcName, dRes_INDEX_SHIP_BDL_VFNCR_e);
     JUT_ASSERT(DEMO_SELECT(7019, 7054), modelData != NULL);
     mpSalvageArmModel = mDoExt_J3DModel__create(modelData, 0x80000, 0x11000002);
 
@@ -4461,7 +4364,7 @@ BOOL daShip_c::createHeap() {
         return FALSE;
     }
 
-    modelData = (J3DModelData *)dComIfG_getObjectRes("Link", LINK_BDL_ROPEEND);
+    modelData = (J3DModelData *)dComIfG_getObjectRes("Link", dRes_INDEX_LINK_BDL_ROPEEND_e);
     JUT_ASSERT(DEMO_SELECT(7032, 7067), modelData != NULL);
     mpLinkModel = mDoExt_J3DModel__create(modelData, 0x80000, 0x11000002);
 
@@ -4469,14 +4372,14 @@ BOOL daShip_c::createHeap() {
         return FALSE;
     }
 
-    modelData = (J3DModelData *)dComIfG_getObjectRes(l_arcName, SHIP_BDL_FN_HEAD_H);
+    modelData = (J3DModelData *)dComIfG_getObjectRes(l_arcName, dRes_INDEX_SHIP_BDL_FN_HEAD_H_e);
     JUT_ASSERT(DEMO_SELECT(7045, 7080), modelData != NULL);
 
-    m03B4 = SHIP_BCK_FN_LOOK_L;
+    m03B4 = dRes_INDEX_SHIP_BCK_FN_LOOK_L_e;
 
     mpHeadAnm = new mDoExt_McaMorf(
         modelData, NULL, NULL,
-        (J3DAnmTransformKey*)dComIfG_getObjectRes(l_arcName, SHIP_BCK_FN_LOOK_L),
+        (J3DAnmTransformKey*)dComIfG_getObjectRes(l_arcName, dRes_INDEX_SHIP_BCK_FN_LOOK_L_e),
         J3DFrameCtrl::EMode_NONE, 0.0f, 0, -1, 0, NULL,
         0x80000, 0x11000002
     );
@@ -4485,7 +4388,7 @@ BOOL daShip_c::createHeap() {
         return FALSE;
     }
     mpHeadAnm->setMorf(3.0f);
-    if (mRopeLine.init(1, 0xFA, (ResTIMG*)dComIfG_getObjectRes("Always", ALWAYS_BTI_ROPE), 0)) {
+    if (mRopeLine.init(1, 0xFA, (ResTIMG*)dComIfG_getObjectRes("Always", dRes_INDEX_ALWAYS_BTI_ROPE_e), 0)) {
         return TRUE;
     } else {
         return FALSE;
@@ -4563,7 +4466,7 @@ cPhs_State daShip_c::create() {
         }},
     };
     
-    fopAcM_SetupActor(this, daShip_c);
+    fopAcM_ct(this, daShip_c);
     
     if (!dComIfGs_isEventBit(dSv_event_flag_c::MET_KORL)) {
         return cPhs_ERROR_e;
@@ -4590,12 +4493,14 @@ cPhs_State daShip_c::create() {
         pModel = mpBodyAnm->getModel();
         pModelData = pModel->getModelData();
         
-        pModel->setUserArea(reinterpret_cast<u32>(this));
+        pModel->setUserArea(reinterpret_cast<uintptr_t>(this));
         
         fopAcM_SetMtx(this, pModel->getBaseTRMtx());
         
         for (u16 jno = 0; jno < pModelData->getJointNum(); jno++) {
-            if ((jno == 10) || (jno == 5) || (jno == 7) || (jno == 6)) {
+            if ((jno == FN_BODY_JNT_J_FN_STEER1_e) || (jno == FN_BODY_JNT_J_FN_KAJI_e) || 
+                (jno == FN_BODY_JNT_J_FN_SAIL1_e) || (jno == FN_BODY_JNT_J_FN_MAST_e))
+            {
                 pModelData->getJointNodePointer(jno)->setCallBack(daShip_bodyJointCallBack);
             }
         }
@@ -4603,8 +4508,7 @@ cPhs_State daShip_c::create() {
         for (u16 mno = 0; mno < pModelData->getMaterialNum(); mno++) {
             pMaterial = pModelData->getMaterialNodePointer(mno);
             for(u32 i = 0; i < 8; i++) {
-                J3DTexGenBlock* pTexGenBlock = pMaterial->getTexGenBlock();
-                J3DTexMtx* pTexMtx = pTexGenBlock->getTexMtx(i);
+                J3DTexMtx* pTexMtx = pMaterial->getTexMtx(i);
                 if (pTexMtx && pTexMtx->getTexMtxInfo().mInfo == 8) {
                     m02A0 = pTexMtx;
                     m02A4 = pTexMtx;
@@ -4617,31 +4521,35 @@ cPhs_State daShip_c::create() {
         pModel = mpHeadAnm->getModel();
         pModelData = pModel->getModelData();
         
-        pModel->setUserArea(reinterpret_cast<u32>(this));
+        pModel->setUserArea(reinterpret_cast<uintptr_t>(this));
         
         for (u16 jno = 0; jno < pModelData->getJointNum(); jno++) {
-            if (jno == 8 || jno == 10) {
+            if (jno == FN_HEAD_H_JNT_J_FN_ATAMA_e || jno == FN_HEAD_H_JNT_J_FN_AGO2_e) {
                 pModelData->getJointNodePointer(jno)->setCallBack(daShip_headJointCallBack0);
             }
             else if (
-                !(jno != 2 && jno != 3 && jno != 4 && jno != 5 && jno != 6) || (jno == 7)
+                !(jno != FN_HEAD_H_JNT_J_FN_KUBI1_e && jno != FN_HEAD_H_JNT_J_FN_KUBI2_e && jno != FN_HEAD_H_JNT_J_FN_KUBI3_e &&
+                  jno != FN_HEAD_H_JNT_J_FN_KUBI4_e && jno != FN_HEAD_H_JNT_J_FN_KUBI5_e) ||
+                (jno == FN_HEAD_H_JNT_J_FN_KUBI6_e)
                 // Should probably be written as
-                // jno == 2 || jno == 3 || jno == 4 || jno == 5 || jno == 6 || jno == 7
+                // jno == FN_HEAD_H_JNT_J_FN_KUBI1_e || jno == FN_HEAD_H_JNT_J_FN_KUBI2_e || jno == FN_HEAD_H_JNT_J_FN_KUBI3_e ||
+                // jno == FN_HEAD_H_JNT_J_FN_KUBI4_e || jno == FN_HEAD_H_JNT_J_FN_KUBI5_e ||
+                // jno == FN_HEAD_H_JNT_J_FN_KUBI6_e
                 // But the compiler optimizes that differently
             ) {
                 pModelData->getJointNodePointer(jno)->setCallBack(daShip_headJointCallBack1);
             }
         }
         
-        mpCannonModel->setUserArea(reinterpret_cast<u32>(this));
+        mpCannonModel->setUserArea(reinterpret_cast<uintptr_t>(this));
         
         pModelData = mpCannonModel->getModelData();
         
-        pModelData->getJointNodePointer(1)->setCallBack(daShip_cannonJointCallBack);
-        pModelData->getJointNodePointer(2)->setCallBack(daShip_cannonJointCallBack);
+        pModelData->getJointNodePointer(VFNCN_JNT_CANON1_e)->setCallBack(daShip_cannonJointCallBack);
+        pModelData->getJointNodePointer(VFNCN_JNT_CANON2_e)->setCallBack(daShip_cannonJointCallBack);
         
-        mpSalvageArmModel->setUserArea(reinterpret_cast<u32>(this));
-        mpSalvageArmModel->getModelData()->getJointNodePointer(1)->setCallBack(daShip_craneJointCallBack);
+        mpSalvageArmModel->setUserArea(reinterpret_cast<uintptr_t>(this));
+        mpSalvageArmModel->getModelData()->getJointNodePointer(VFNCR_JNT_V_CRANE_ROTATION_e)->setCallBack(daShip_craneJointCallBack);
         
         m034B = fopAcM_GetParam(this);
         mPart = PART_WAIT_e;
@@ -4662,19 +4570,17 @@ cPhs_State daShip_c::create() {
             mPart = PART_STEER_e;
             procSteerMove_init();
         }
+        else if (mNextMode == MODE_PADDLE_MOVE_e) {
+            procPaddleMove_init();
+        }
+        else if (mNextMode == MODE_START_MODE_WARP_e) {
+            procStartModeWarp_init();
+        }
+        else if (mNextMode == MODE_START_MODE_THROW_e) {
+            procStartModeThrow_init();
+        }
         else {
-            if (mNextMode == MODE_PADDLE_MOVE_e) {
-                procPaddleMove_init();
-            }
-            else if (mNextMode == MODE_START_MODE_WARP_e) {
-                procStartModeWarp_init();
-            }
-            else if (mNextMode == MODE_START_MODE_THROW_e) {
-                procStartModeThrow_init();
-            }
-            else {
-                procWait_init();
-            }
+            procWait_init();
         }
 
         if (
@@ -4705,14 +4611,14 @@ cPhs_State daShip_c::create() {
 
         gravity = -2.5f;
         maxFallSpeed = -150.0f;
-        mGridID = fopAcM_create(PROC_GRID, 1, &current.pos, -1, &current.angle);
+        mGridID = fopAcM_create(fpcNm_GRID_e, 1, &current.pos, -1, &current.angle);
 
         if (mGridID == fpcM_ERROR_PROCESS_ID_e) {
             return cPhs_ERROR_e;
         }
 
         mTactWarpPosNum = -1;
-        m03E0 = 10000.0f;
+        mTargetSpeed = 10000.0f;
         mStts.Init(0xF0, 0, this);
 
         dCcD_Cyl* cyl = mCyl;
@@ -4725,14 +4631,11 @@ cPhs_State daShip_c::create() {
         mSph.Set(sph_src);
         mSph.SetStts(&mStts);
 
-        cull.box.min.x = -325.0f;
-        cull.box.min.y = -50.0f;
-        cull.box.min.z = -325.0f;
-        cull.box.max.x = 325.0f;
-        cull.box.max.y = 570.0f;
-        cull.box.max.z = 240.0f;
+        fopAcM_SetMin(this, -325.0f, -50.0f, -325.0f);
+        fopAcM_SetMax(this, 325.0f, 570.0f, 240.0f);
         
-        fopKyM_create(PROC_WIND_ARROW, (s32)this, 0, 0, 0);
+        // The this pointer is passed as the param for some reason, but it doesn't actually seem to be used?
+        fopKyM_create(fpcNm_WIND_ARROW_e, (intptr_t)this, 0, 0, 0);
 
         offStateFlg(daSFLG_UNK2_e);
         mAcch.CrrPos(*dComIfG_Bgsp());
@@ -4755,21 +4658,21 @@ cPhs_State daShip_c::create() {
         mpBodyAnm->play(NULL, 0, 0);
         mpBodyAnm->calc();
         
-        cMtx_multVec(mpBodyAnm->getModel()->getAnmMtx(10), &l_tiller_top_offset, &mTillerTopPos);
+        cMtx_multVec(mpBodyAnm->getModel()->getAnmMtx(FN_BODY_JNT_J_FN_STEER1_e), &l_tiller_top_offset, &mTillerTopPos);
         
         mpHeadAnm->play(NULL, 0, 0);
-        mpHeadAnm->getModel()->setBaseTRMtx(mpBodyAnm->getModel()->getAnmMtx(4));
+        mpHeadAnm->getModel()->setBaseTRMtx(mpBodyAnm->getModel()->getAnmMtx(FN_BODY_JNT_J_FN_GATTAI_e));
         mpHeadAnm->calc();
         
         dComIfGp_setShipActor(this);
         
-        mTrack.mMinVel = 3.0f;
-        mWaveL.mMaxParticleVelocity = 40.0f;
-        mWaveR.mMaxParticleVelocity = 40.0f;
+        mTrack.setLimitSpeed(3.0f);
+        mWaveL.setMaxSpeed(40.0f);
+        mWaveR.setMaxSpeed(40.0f);
         m19C0.mRate = 0.0f;
 
         if (dStage_stagInfo_GetSTType(dComIfGp_getStageStagInfo()) == dStageType_SEA_e) {
-            fopAcM_createChild(PROC_Coming2, fopAcM_GetID(this), 0, &current.pos, -1, NULL);
+            fopAcM_createChild(fpcNm_Coming2_e, fopAcM_GetID(this), 0, &current.pos, -1, NULL);
         }
     }
     return res;
@@ -4789,18 +4692,18 @@ static actor_method_class l_daShip_Method = {
 };
 
 actor_process_profile_definition g_profile_SHIP = {
-    /* LayerID      */ fpcLy_CURRENT_e,
-    /* ListID       */ 0x0004,
-    /* ListPrio     */ fpcPi_CURRENT_e,
-    /* ProcName     */ PROC_SHIP,
+    /* Layer ID     */ fpcLy_CURRENT_e,
+    /* List ID      */ 0x0004,
+    /* List Prio    */ fpcPi_CURRENT_e,
+    /* Proc Name    */ fpcNm_SHIP_e,
     /* Proc SubMtd  */ &g_fpcLf_Method.base,
     /* Size         */ sizeof(daShip_c),
-    /* SizeOther    */ 0,
+    /* Size Other   */ 0,
     /* Parameters   */ 0,
     /* Leaf SubMtd  */ &g_fopAc_Method.base,
-    /* Priority     */ PRIO_SHIP,
+    /* Draw Prio    */ fpcDwPi_SHIP_e,
     /* Actor SubMtd */ &l_daShip_Method,
     /* Status       */ 0x02 | fopAcStts_SHOWMAP_e | fopAcStts_CULL_e | fopAcStts_UNK4000_e | fopAcStts_UNK40000_e | fopAcStts_UNK200000_e,
     /* Group        */ fopAc_ACTOR_e,
-    /* CullType     */ fopAc_CULLBOX_CUSTOM_e,
+    /* Cull Type    */ fopAc_CULLBOX_CUSTOM_e,
 };

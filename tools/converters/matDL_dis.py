@@ -321,9 +321,9 @@ def convert_binary_to_matDL_c_source(src_path, dest_path, symbol_name, scope):
         c_file.write("#define U24_AS_U8(v) (((v) >> 16) & 0xFF), (((v) >> 8) & 0xFF), (((v) >> 0) & 0xFF)\n")
         c_file.write("#define U16_AS_U8(v) (((v) >> 8) & 0xFF), (((v) >> 0) & 0xFF)\n")
         c_file.write("#define IMAGE_ADDR(addr) (u32)(addr) >> 5\n")
-        c_file.write("#define LOAD_BP_REG(reg, value) GX_CMD_LOAD_BP_REG, reg, U24_AS_U8(value)\n")
-        c_file.write("#define LOAD_XF_REG(reg, num_args, ...) GX_CMD_LOAD_XF_REG, U16_AS_U8(num_args-1), U16_AS_U8(reg), __VA_ARGS__\n")
-        c_file.write("#define LOAD_CP_REG(reg, value) GX_CMD_LOAD_CP_REG, reg, U32_AS_U8(value)\n")
+        c_file.write("#define LOAD_BP_REG(reg, value) GX_LOAD_BP_REG, reg, U24_AS_U8(value)\n")
+        c_file.write("#define LOAD_XF_REG(reg, num_args, ...) GX_LOAD_XF_REG, U16_AS_U8(num_args-1), U16_AS_U8(reg), __VA_ARGS__\n")
+        c_file.write("#define LOAD_CP_REG(reg, value) GX_LOAD_CP_REG, reg, U32_AS_U8(value)\n")
         c_file.write("#endif\n\n")
         
         def write_macro_line(line):
@@ -336,7 +336,7 @@ def convert_binary_to_matDL_c_source(src_path, dest_path, symbol_name, scope):
             var_def_prefix = ""
         
         write_macro_line(f"#define {macro_name}(TEX_NAME)")
-        write_macro_line(f"{var_def_prefix}u8 {symbol_name}[] ALIGN_DECL(32) = {{")
+        write_macro_line(f"ALIGN_DECL(32, {var_def_prefix}u8 {symbol_name}[]) = {{")
         
         while True:
             try:

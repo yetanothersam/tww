@@ -10,8 +10,8 @@
 #include "d/d_bg_w.h"
 #include "d/actor/d_a_player.h"
 #include "d/actor/d_a_player_HIO.h"
-#include "d/res/res_link.h" // IWYU pragma: export
-#include "d/res/res_lkanm.h"
+#include "res/Object/Link.h" // IWYU pragma: export
+#include "res/Object/LkAnm.h"
 
 class mDoExt_MtxCalcOldFrame;
 
@@ -58,6 +58,8 @@ public:
         }
     }
 
+    cXyz getPos() { return mPos; }
+
 private:
     /* 0x04 */ bool mDrawFlag;
     /* 0x05 */ bool mLockFlag;
@@ -72,8 +74,6 @@ private:
 
 class daPy_actorKeep_c {
 public:
-    daPy_actorKeep_c() {}
-
     void setActor();
     void setData(fopAc_ac_c*);
     void clearData();
@@ -296,15 +296,14 @@ public:
     static void setMabaTimer(u8 timer) { m_maba_timer = timer; }
     static void setMorfFrame(u8 frame) { m_morf_frame = frame; }
 
-    // TODO:
-    void getNowOffsetXP() {}
-    void getNowOffsetYP() {}
-    void setNowOffsetX(f32 x) { mEyePos.x = x; }
-    void setNowOffsetY(f32 y) { mEyePos.y = y; }
+    f32* getNowOffsetXP() { return &mNowOffset.x; }
+    f32* getNowOffsetYP() { return &mNowOffset.y; }
+    void setNowOffsetX(f32 x) { mNowOffset.x = x; }
+    void setNowOffsetY(f32 y) { mNowOffset.y = y; }
 
-public:
-    /* 0x6C */ cXy mEyePosOld;
-    /* 0x74 */ cXy mEyePos;
+private:
+    /* 0x6C */ mutable cXy mOldOffset;
+    /* 0x74 */ mutable cXy mNowOffset;
 };  // Size: 0x7C
 
 class daPy_swBlur_c : public J3DPacket {
@@ -333,10 +332,6 @@ public:
 };
 
 class daPy_footData_c {
-public:
-    ~daPy_footData_c();
-    daPy_footData_c();
-
 public:
     /* 0x000 */ u8 field_0x000;
     /* 0x001 */ u8 field_0x001;
@@ -976,8 +971,8 @@ public:
     BOOL itemButton() const;
     BOOL itemTrigger() const;
     int getReadyItem();
-    BOOL checkGroupItem(int, int);
-    BOOL checkSetItemTrigger(int, int);
+    BOOL checkGroupItem(int i_itemNo, int i_selItemNo);
+    BOOL checkSetItemTrigger(int i_itemNo, BOOL i_curseDisablesItem);
     BOOL auraJointCB0(int);
     BOOL jointBeforeCB(int, J3DTransformInfo*, Quaternion*);
     BOOL jointAfterCB(int, J3DTransformInfo*, Quaternion*);
@@ -1040,9 +1035,9 @@ public:
     void setSpeedAndAngleAtnActor();
     void setFrameCtrl(J3DFrameCtrl*, u8, s16, s16, f32, f32);
     BOOL checkAtnWaitAnime();
-    void setBlendMoveAnime(f32);
-    void setBlendAtnBackMoveAnime(f32);
-    void setBlendAtnMoveAnime(f32);
+    void setBlendMoveAnime(f32 i_morf);
+    void setBlendAtnBackMoveAnime(f32 i_morf);
+    void setBlendAtnMoveAnime(f32 i_morf);
     void setAnimeEquipSword(BOOL);
     void setAnimeEquipSingleItem(u16);
     void setAnimeEquipItem();
@@ -1077,8 +1072,12 @@ public:
     BOOL changeFrontWallTypeProc();
     int changeSlideProc();
     BOOL changeWaitProc();
-    BOOL changeLandProc(f32);
+    BOOL changeLandProc(f32 i_anmSpeed);
+#if VERSION == VERSION_DEMO
+    void setDamagePoint(f32);
+#else
     BOOL setDamagePoint(f32);
+#endif
     BOOL checkNormalDamage(int);
     void setDashDamage();
     BOOL checkAtHitEnemy(dCcD_GObjInf*);
@@ -1106,7 +1105,7 @@ public:
     BOOL commonProcInit(daPy_PROC proc);
     BOOL procScope_init(int);
     BOOL procScope();
-    BOOL procSubjectivity_init(BOOL);
+    BOOL procSubjectivity_init(BOOL i_crouch);
     BOOL procSubjectivity();
     BOOL procCall_init();
     BOOL procCall();
@@ -1124,7 +1123,7 @@ public:
     BOOL procAtnActorWait();
     BOOL procAtnActorMove_init();
     BOOL procAtnActorMove();
-    BOOL procSideStep_init(int);
+    BOOL procSideStep_init(int i_direction);
     BOOL procSideStep();
     BOOL procSideStepLand_init();
     BOOL procSideStepLand();
@@ -1163,7 +1162,7 @@ public:
     int checkAutoJumpFlying() const;
     BOOL procAutoJump_init();
     BOOL procAutoJump();
-    BOOL procLand_init(f32, int);
+    BOOL procLand_init(f32 i_anmSpeed, BOOL);
     BOOL procLand();
     BOOL procLandDamage_init(int);
     BOOL procLandDamage();
@@ -1209,7 +1208,9 @@ public:
     void autoGroundHit();
     BOOL checkAttentionPosAngle(fopAc_ac_c*, cXyz**);
     void setNeckAngle();
+#if VERSION > VERSION_DEMO
     void checkOriginalHatAnimation();
+#endif
     void setHatAngle();
     void setMoveSlantAngle();
     void setWaistAngle();
@@ -1245,15 +1246,14 @@ public:
     J3DAnmTextureSRTKey* entryBtk(J3DModelData*, int);
     J3DAnmTevRegKey* entryBrk(J3DModelData*, int);
     void playerInit();
-    daPy_lk_c();
     int makeBgWait();
     void setSeAnime(daPy_anmHeap_c const*, J3DFrameCtrl*);
     void initSeAnime();
     void resetSeAnime();
-    int setMoveAnime(f32, f32, f32, daPy_ANM, daPy_ANM, int, f32);
-    BOOL setSingleMoveAnime(daPy_ANM, f32, f32, s16, f32);
-    BOOL setActAnimeUpper(u16, daPy_UPPER, f32, f32, s16, f32);
-    BOOL resetActAnimeUpper(daPy_UPPER, f32);
+    BOOL setMoveAnime(f32 i_blendRatio, f32 i_anmSpeed0, f32 i_anmSpeed1, daPy_ANM i_anmID0, daPy_ANM i_anmID1, int r29, f32 i_morf);
+    BOOL setSingleMoveAnime(daPy_ANM i_anmID, f32 i_rate, f32 i_start, s16 i_end, f32 i_morf);
+    BOOL setActAnimeUpper(u16, daPy_UPPER, f32, f32, s16, f32 i_morf);
+    BOOL resetActAnimeUpper(daPy_UPPER, f32 i_morf);
     void animeUpdate();
     void simpleAnmPlay(J3DAnmBase*);
     void setHandModel(daPy_ANM);
@@ -1276,7 +1276,7 @@ public:
     void setDamageEmitter();
     void endFlameDamageEmitter();
     void endDamageEmitter();
-    static u32 setItemWaterEffect(fopAc_ac_c*, int, int);
+    static BOOL setItemWaterEffect(fopAc_ac_c* i_actor, BOOL inWater, BOOL triggerOnExit);
     fopAc_ac_c* getDemoLookActor();
     void setTinkleCeiverModel();
     void setTalismanModel();
@@ -1295,8 +1295,8 @@ public:
     BOOL dProcHoldup();
     BOOL dProcOpenTreasure_init();
     BOOL dProcOpenTreasure();
-    void setGetItemSound(u16, int);
 #if VERSION > VERSION_DEMO
+    void setGetItemSound(u16, BOOL);
     BOOL setGetDemo();
 #endif
     BOOL dProcGetItem_init();
@@ -1396,34 +1396,34 @@ public:
     BOOL dProcIceSlip();
     f32 getLadderMoveAnmSpeed();
     void setLadderFootSe();
-    int changeLadderMoveProc(int);
+    BOOL changeLadderMoveProc(BOOL);
     int setMoveBGLadderCorrect();
     void procLadderUpStart_init_sub();
     BOOL procLadderUpStart_init();
     BOOL procLadderUpStart();
-    BOOL procLadderUpEnd_init(int);
+    BOOL procLadderUpEnd_init(BOOL);
     BOOL procLadderUpEnd();
     void procLadderDownStart_init_sub();
     BOOL procLadderDownStart_init();
     BOOL procLadderDownStart();
-    BOOL procLadderDownEnd_init(int);
+    BOOL procLadderDownEnd_init(BOOL);
     BOOL procLadderDownEnd();
-    BOOL procLadderMove_init(int, int, cXyz*);
+    BOOL procLadderMove_init(BOOL, int direction, cXyz*);
     BOOL procLadderMove();
     f32 getHangMoveAnmSpeed();
     int getHangDirectionFromAngle();
-    BOOL changeHangMoveProc(int);
-    int changeHangEndProc(int);
+    BOOL changeHangMoveProc(int i_direction);
+    BOOL changeHangEndProc(BOOL i_canLetGo);
     void setHangShapeOffset();
     BOOL procHangStart_init();
     BOOL procHangStart();
     BOOL procHangFallStart_init(cM3dGPla*);
     BOOL procHangFallStart();
-    BOOL procHangUp_init(int);
+    BOOL procHangUp_init(int i_direction);
     BOOL procHangUp();
     BOOL procHangWait_init();
     BOOL procHangWait();
-    BOOL procHangMove_init(int);
+    BOOL procHangMove_init(int i_direction);
     BOOL procHangMove();
     BOOL procHangClimb_init(f32);
     BOOL procHangClimb();
@@ -1446,7 +1446,7 @@ public:
     BOOL procClimbMoveSide_init(int);
     BOOL procClimbMoveSide();
     void setBlendWHideMoveAnime(f32);
-    cM3dGPla* getWHideModePolygon(cXyz*, cXyz*, cXyz*, int);
+    cM3dGPla* getWHideModePolygon(cXyz* i_start, cXyz* i_end, cXyz*, int i_direction);
     void getWHideBasePos(cXyz*);
     void getWHideNextPos(cXyz*, cXyz*);
     BOOL checkWHideBackWall(cXyz*);
@@ -1577,7 +1577,9 @@ public:
     f32 checkRopeRoofHit(s16);
     int changeRopeSwingProc();
     int changeRopeEndProc(int);
+#if VERSION > VERSION_DEMO
     BOOL checkSpecialRope();
+#endif
     int changeRopeToHangProc();
     BOOL checkRopeSwingWall(cXyz*, cXyz*, s16*, f32*);
     void setBlendRopeMoveAnime(int);
@@ -1608,7 +1610,7 @@ public:
     BOOL procRopeUpHang();
     BOOL checkBoomerangAnime() const;
     void throwBoomerang();
-    int returnBoomerang();
+    BOOL returnBoomerang();
     BOOL checkNextActionBoomerangReady();
     void checkNextActionBoomerangFly();
     BOOL checkNextBoomerangMode();
@@ -1674,7 +1676,7 @@ public:
     void resetTactCount();
     BOOL procTactWait_init(int);
     BOOL procTactWait();
-    BOOL procTactPlay_init(s32, int, int);
+    BOOL procTactPlay_init(s32, BOOL, BOOL);
     BOOL procTactPlay();
     BOOL procTactPlayEnd_init(int);
     BOOL procTactPlayEnd();
@@ -1775,7 +1777,7 @@ public:
     BOOL procCutExA();
     BOOL procCutExB_init();
     BOOL procCutExB();
-    BOOL procCutTurn_init(int);
+    BOOL procCutTurn_init(BOOL);
     BOOL procCutTurn();
     BOOL procCutRoll_init();
     BOOL procCutRoll();
@@ -1804,23 +1806,23 @@ public:
     BOOL checkNoUpperAnime() const { return m_anm_heap_upper[UPPER_MOVE2_e].mIdx == 0xFFFF; }
     
     BOOL checkGrabAnime() const { return checkGrabAnimeLight() || checkGrabAnimeHeavy(); };
-    BOOL checkGrabAnimeLight() const { return checkUpperAnime(LKANM_BCK_GRABWAIT); };
-    BOOL checkGrabAnimeHeavy() const { return checkUpperAnime(LKANM_BCK_GRABWAITB); };
-    BOOL checkBoomerangCatchAnime() const { return checkUpperAnime(LKANM_BCK_BOOMCATCH); };
-    BOOL checkBoomerangThrowAnime() const { return checkUpperAnime(LKANM_BCK_BOOMTHROW); };
-    BOOL checkBoomerangReadyAnime() const { return checkUpperAnime(LKANM_BCK_BOOMWAIT); };
-    BOOL checkHookshotReadyAnime() const { return checkUpperAnime(LKANM_BCK_HOOKSHOTWAIT); }
-    BOOL checkDashDamageAnime() const { return checkUpperAnime(LKANM_BCK_DAMDASH); }
-    BOOL checkBowReloadAnime() const { return checkUpperAnime(LKANM_BCK_ARROWRELORD); }
-    BOOL checkBowShootAnime() const { return checkUpperAnime(LKANM_BCK_ARROWSHOOT); }
-    BOOL checkBowWaitAnime() const { return checkUpperAnime(LKANM_BCK_BOWWAIT); }
+    BOOL checkGrabAnimeLight() const { return checkUpperAnime(dRes_INDEX_LKANM_BCK_GRABWAIT_e); };
+    BOOL checkGrabAnimeHeavy() const { return checkUpperAnime(dRes_INDEX_LKANM_BCK_GRABWAITB_e); };
+    BOOL checkBoomerangCatchAnime() const { return checkUpperAnime(dRes_INDEX_LKANM_BCK_BOOMCATCH_e); };
+    BOOL checkBoomerangThrowAnime() const { return checkUpperAnime(dRes_INDEX_LKANM_BCK_BOOMTHROW_e); };
+    BOOL checkBoomerangReadyAnime() const { return checkUpperAnime(dRes_INDEX_LKANM_BCK_BOOMWAIT_e); };
+    BOOL checkHookshotReadyAnime() const { return checkUpperAnime(dRes_INDEX_LKANM_BCK_HOOKSHOTWAIT_e); }
+    BOOL checkDashDamageAnime() const { return checkUpperAnime(dRes_INDEX_LKANM_BCK_DAMDASH_e); }
+    BOOL checkBowReloadAnime() const { return checkUpperAnime(dRes_INDEX_LKANM_BCK_ARROWRELORD_e); }
+    BOOL checkBowShootAnime() const { return checkUpperAnime(dRes_INDEX_LKANM_BCK_ARROWSHOOT_e); }
+    BOOL checkBowWaitAnime() const { return checkUpperAnime(dRes_INDEX_LKANM_BCK_BOWWAIT_e); }
     BOOL checkGuardSlip() const {
         return mCurProc == daPyProc_GUARD_SLIP_e ||
             mCurProc == daPyProc_CROUCH_DEFENSE_SLIP_e;
     }
     BOOL checkUpperGuardAnime() const {
-        return checkUpperAnime(LKANM_BCK_ATNG) ||
-            checkUpperAnime(LKANM_BCK_ATNGHAM);
+        return checkUpperAnime(dRes_INDEX_LKANM_BCK_ATNG_e) ||
+            checkUpperAnime(dRes_INDEX_LKANM_BCK_ATNGHAM_e);
     }
     
     s16 checkTinkleShield() const { return mTinkleShieldTimer; }
@@ -1846,23 +1848,30 @@ public:
     BOOL checkNoControll() const { return dComIfGp_getPlayer(0) != this; }
     void exchangeGrabActor(fopAc_ac_c* actor) { mActorKeepGrab.setData(actor); }
     void getDekuLeafWindPos() const {}
-    void getBoomerangCatchPos() const {}
-    void getLineTopPos() {}
+    cXyz getBoomerangCatchPos() const { return mBoomerangCatchPos; }
+    cXyz getLineTopPos() { return mSightPacket.getPos(); }
     cXyz getHookshotRootPos() const { return mHookshotRootPos; }
-    void getIceParticleBtk() {}
-    void getIceWaterParticleBtk() {}
     void getShadowID() const {}
     void npcStartRestartRoom() { startRestartRoom(5, 0xC9, -1.0f, 0); }
-    void setDaiokutaEnd() {}
+    void setDaiokutaEnd() { startRestartRoom(6, 0xC9, -1.0f, 1); }
     void setWhirlId(fpc_ProcID id) { mWhirlId = id; }
     void decrementBombCnt() {
         if (mActivePlayerBombs != 0) {
             mActivePlayerBombs--;
         }
     }
+    
+    J3DAnmTextureSRTKey* getIceParticleBtk() { return mpGicer00Btk; }
+    J3DAnmTextureSRTKey* getIceWaterParticleBtk() { return mpGicer01Btk; }
+    J3DAnmTevRegKey* getBombWaterPillarBrk() { return mpGwp00BrkData; }
+    J3DAnmTextureSRTKey* getBombWaterPillarBtk() { return mpGwp00BtkData; }
+    
     BOOL checkSwordEquip() const {
-        return dComIfGs_getSelectEquip(0) != dItem_NONE_e || checkSwordMiniGame();
+        return dComIfGs_getSelectEquip(0) != dItemNo_NONE_e || checkSwordMiniGame();
     }
+    BOOL checkShieldEquip() const { return dComIfGs_getSelectEquip(1) != dItemNo_NONE_e; }
+    BOOL checkMirrorShieldEquip() const { return dComIfGs_getSelectEquip(1) == dItemNo_MIRROR_SHIELD_e; }
+    BOOL checkPowerGloveEquip() const { return dComIfGs_getSelectEquip(2) == dItemNo_POWER_BRACELETS_e; }
     
     int getStartRoomNo() { return fopAcM_GetParam(this) & 0x3F; }
     int getStartMode() { return (fopAcM_GetParam(this) >> 0x0C) & 0xF; }
@@ -1899,30 +1908,29 @@ public:
     BOOL allTrigger() const { return mItemTrigger & (BTN_A | BTN_B | BTN_X | BTN_Y | BTN_Z); }
     void otherWeaponTrigger() const {}
     
-    BOOL checkPlayerDemoMode() const { return mDemo.getDemoType() != 0; }
-    void checkSpecialDemoMode() const {}
+    BOOL checkPlayerDemoMode() const { return mDemo.getDemoType() != daPy_demo_c::TYPE_NONE_e; }
+    BOOL checkSpecialDemoMode() const { return mDemo.getDemoType() == daPy_demo_c::TYPE_SPECIAL_e; }
     
     f32 getAnmSpeedStickRate(f32 param_0, f32 param_1) {
         return param_0 + (mStickDistance * (param_1 - param_0));
     }
     void seStartSystem(u32 i_seNum) { mDoAud_seStart(i_seNum); }
     BOOL checkAttentionLock() { return mpAttention->Lockon(); }
-    void checkBoomerangRock() {}
+    BOOL checkBoomerangRock() {
+        return (mCurProc == daPy_lk_c::daPyProc_BOOMERANG_SUBJECT_e ||
+                mCurProc == daPy_lk_c::daPyProc_SHIP_BOOMERANG_e) &&
+            mSightPacket.getDrawFlg();
+    }
+    BOOL checkFaceTypeNot() const { return mFace == daPyFace_NONE; }
+    BOOL checkCrawlWaterIn() { return mWaterY > current.pos.y + 15.0f; }
+    void setFootEffectPosType(u8 type) { mFootEffectPosType = type; }
+    int checkIsland() const { return mRestartPoint; }
+    const s16 getTactLeftHandPos() const { return mProcVar3.mTactWaitLeftHandPos; }
     
     void checkBothItemEquipAnime() const {}
-    void checkCrawlWaterIn() {}
     void checkDoubleItemEquipAnime() const {}
-    void checkFaceTypeNot() const {}
-    void checkIsland() const {}
-    void checkMirrorShieldEquip() const {}
-    void checkPowerGloveEquip() const {}
     void checkRopeThrowAnime() const {}
-    void checkShieldEquip() const {}
     void checkSwordEquipAnime() const {}
-    void getBombWaterPillarBrk() {} // mpGwp00BrkData?
-    void getBombWaterPillarBtk() {} // mpGwp00BtkData?
-    void getTactLeftHandPos() const {}
-    void setFootEffectPosType(u8) {}
     void setSpeedAndAngleBoomerang() {}
     void setSpeedAndAngleBow() {}
     void setSpeedAndAngleHookshot() {}
@@ -1935,8 +1943,8 @@ public:
     virtual void changeTextureAnime(u16, u16, int);
     
     virtual f32 getGroundY() { return mAcch.GetGroundH(); }
-    virtual MtxP getLeftHandMatrix() { return mpCLModel->getAnmMtx(0x08); } // cl_LhandA joint
-    virtual MtxP getRightHandMatrix() { return mpCLModel->getAnmMtx(0x0C); } // cl_RhandA joint
+    virtual MtxP getLeftHandMatrix() { return mpCLModel->getAnmMtx(CL_JNT_CL_LHANDA_e); }
+    virtual MtxP getRightHandMatrix() { return mpCLModel->getAnmMtx(CL_JNT_CL_RHANDA_e); }
     virtual s32 getTactMusic() const;
     virtual int getTactTimerCancel() const;
     virtual BOOL checkPlayerGuard() const;
@@ -1959,7 +1967,7 @@ public:
     virtual BOOL checkCutCharge() const { return mCurProc == daPyProc_CUT_TURN_MOVE_e; }
     virtual BOOL getBokoFlamePos(cXyz*);
     virtual BOOL checkTactWait() const { return mCurProc == daPyProc_TACT_WAIT_e; }
-    virtual void setTactZev(fpc_ProcID, int, char*);
+    virtual void setTactZev(fpc_ProcID i_partnerId, int i_melodyNum, char* i_eventName);
     virtual void onDekuSpReturnFlg(u8 i_point);
     virtual f32 getBaseAnimeFrameRate() { return mFrameCtrlUnder[UNDER_MOVE0_e].getRate(); }
     virtual f32 getBaseAnimeFrame() { return mFrameCtrlUnder[UNDER_MOVE0_e].getFrame(); }
@@ -1967,19 +1975,19 @@ public:
     virtual fpc_ProcID getThrowBoomerangID() const { return mActorKeepThrow.getID(); }
     virtual fpc_ProcID getGrabActorID() const { return mActorKeepGrab.getID(); }
     virtual BOOL checkGrabBarrel() { return checkGrabBarrelSearch(1); }
-    virtual u32 checkPlayerNoDraw() { return dComIfGp_checkCameraAttentionStatus(mCameraInfoIdx, 2) || checkNoResetFlg0(daPyFlg0_NO_DRAW); }
+    virtual u32 checkPlayerNoDraw() { return dComIfGp_checkCameraAttentionStatus(mCameraInfoIdx, dCamAttnStts_SUBJECT_e) || checkNoResetFlg0(daPyFlg0_NO_DRAW); }
     virtual BOOL checkRopeTag() { return mActorKeepEquip.getActor() == NULL; }
-    virtual BOOL checkRopeReadyAnime() const { return checkUpperAnime(LKANM_BCK_ROPETHROWWAIT); }
+    virtual BOOL checkRopeReadyAnime() const { return checkUpperAnime(dRes_INDEX_LKANM_BCK_ROPETHROWWAIT_e); }
     virtual void voiceStart(u32);
-    virtual void setOutPower(f32, s16, int);
-    virtual void onFrollCrashFlg(u32 param_1) { m3620 = param_1; onNoResetFlg0(daPyFlg0_UNK8); }
+    virtual void setOutPower(f32, s16 i_targetAngle, int);
+    virtual void onFrollCrashFlg(u32 param_1) { m3620 = param_1; onNoResetFlg0(daPyFlg0_FROLL_CRASH_FLG); }
     virtual MtxP getModelJointMtx(u16 idx) { return mpCLModel->getAnmMtx(idx); }
     virtual f32 getOldSpeedY() { return mOldSpeed.y; }
     virtual BOOL setHookshotCarryOffset(fpc_ProcID, const cXyz*);
-    virtual BOOL checkComboCutTurn() const { return mCurProc == daPyProc_CUT_TURN_e && mProcVar0.m3570 != 0; }
+    virtual BOOL checkComboCutTurn() const { return mCurProc == daPyProc_CUT_TURN_e && mProcVar6.m3570 != 0; }
     virtual void cancelChangeTextureAnime() { resetDemoTextureAnime(); }
 
-public:
+private:
     /* 0x0320 */ request_of_phase_process_class mPhase;
     /* 0x0328 */ J3DModelData* mpCLModelData;
     /* 0x032C */ J3DModel* mpCLModel;
@@ -2117,7 +2125,7 @@ public:
     /* 0x3488 */ dAttList_c* mpAttnEntryX;
     /* 0x348C */ dAttList_c* mpAttnEntryY;
     /* 0x3490 */ dAttList_c* mpAttnEntryZ;
-    /* 0x3494 */ char* m3494;
+    /* 0x3494 */ char* mTactZevEventName;
     /* 0x3498 */ LIGHT_INFLUENCE mLightInfluence;
     /* 0x34B8 */ u8 mDirection;
     /* 0x34B9 */ u8 mFrontWallType;
@@ -2125,7 +2133,7 @@ public:
     /* 0x34BB */ u8 mCurrItemHeapIdx;
     /* 0x34BC */ u8 m34BC;
     /* 0x34BD */ u8 mReadyItemBtn; // Which of the three item buttons the player last used.
-    /* 0x34BE */ u8 m34BE;
+    /* 0x34BE */ u8 mFootEffectPosType;
     /* 0x34BF */ s8 mReverb;
     /* 0x34C0 */ u8 mLeftHandIdx;
     /* 0x34C1 */ u8 mRightHandIdx;
@@ -2139,15 +2147,35 @@ public:
     /* 0x34C9 */ u8 mItemButton;
     /* 0x34CA */ u8 m34CA;
     /* 0x34CB */ u8 mDekuSpRestartPoint;
-    /* 0x34CC */ u8 m34CC;
+    /* 0x34CC */ u8 mTactZevMelodyNum;
     /* 0x34CD */ u8 m34CD;
     /* 0x34CE */ u8 m34CE;
-    /* 0x34D0 */ s16 m34D0;
-    /* 0x34D2 */ s16 m34D2;
-    /* 0x34D4 */ s16 m34D4;
-    /* 0x34D6 */ s16 m34D6;
-    /* 0x34D8 */ s16 m34D8;
-    /* 0x34DA */ s16 m34DA;
+    // `mProcVar`'s are variables that are context dependent for each `PROC` action.
+    // (The exact setup may need to be simplified later)
+    /* 0x34D0 */ union {
+        s16 m34D0;
+    } mProcVar0;
+    /* 0x34D2 */ union {
+        s16 m34D2;
+    } mProcVar1;
+    /* 0x34D4 */ union {
+        s16 m34D4;
+        s16 mTargetAngle;
+        s16 mPushPullPrevAngleY;
+        s16 mTactWaitRightHandPos;
+    } mProcVar2;
+    /* 0x34D6 */ union {
+        s16 m34D6;
+        s16 mTactWaitLeftHandPos;
+    } mProcVar3;
+    /* 0x34D8 */ union {
+        s16 m34D8;
+    } mProcVar4;
+    /* 0x34DA */ union {
+        s16 m34DA;
+        s16 mTactWaitNowBeat;
+        s16 mTactPlayTimer;
+    } mProcVar5;
     /* 0x34DC */ s16 m34DC;
     /* 0x34DE */ s16 m34DE;
     /* 0x34E0 */ s16 m34E0;
@@ -2215,19 +2243,22 @@ public:
     /* 0x355C */ s16 m355C;
     /* 0x355E */ s16 m355E;
     /* 0x3560 */ u16 mEquipItem; // The item Link is currently holding in his hand.
-    /* 0x3562 */ u16 m3562;
-    /* 0x3564 */ s16 m3564;
-    /* 0x3566 */ s16 m3566;
-    /* 0x3568 */ s16 m3568;
+    /* 0x3562 */ u16 mAnimeEquipItem;
+    /* 0x3564 */ csXyz m3564;
     /* 0x356C */ int mCameraInfoIdx;
     // `mProcVar`'s are variables that are context dependent for each `PROC` action.
     // (The exact setup may need to be simplified later)
-    union {
+    /* 0x3570 */ union {
         s32 m3570;
+        s32 mTactPlayMelodyNum;
         daPy_ANM mDamageAnm;
         int mBottleItem;
-    } /* 0x3570  */ mProcVar0;
-    /* 0x3574 */ s32 m3574;
+        int mHangUpDirection;
+    } mProcVar6;
+    /* 0x3574 */ union {
+        s32 m3574;
+        s32 mTactWaitMelodyNum;
+    } mProcVar7;
     /* 0x3578 */ int m3578;
     /* 0x357C */ int m357C;
     /* 0x3580 */ int m3580;
@@ -2245,12 +2276,12 @@ public:
     /* 0x35B0 */ f32 mStickDistance;
     /* 0x35B4 */ f32 m35B4;
     /* 0x35B8 */ f32 m35B8;
-    /* 0x35BC */ f32 mVelocity;
+    /* 0x35BC */ f32 mNormalSpeed;
     /* 0x35C0 */ u8 m35C0[0x35C4 - 0x35C0];
     /* 0x35C4 */ f32 m35C4;
     /* 0x35C8 */ f32 m35C8;
     /* 0x35CC */ f32 m35CC;
-    /* 0x35D0 */ f32 m35D0;
+    /* 0x35D0 */ f32 mWaterY;
     /* 0x35D4 */ f32 m35D4;
     /* 0x35D8 */ f32 m35D8;
     /* 0x35DC */ f32 mHangGroundH;
@@ -2267,12 +2298,12 @@ public:
     /* 0x3608 */ f32 m3608;
     /* 0x360C */ f32 mSeAnmRate;
     /* 0x3610 */ f32 m3610;
-    /* 0x3614 */ int mShadowId;
+    /* 0x3614 */ u32 mShadowId;
     /* 0x3618 */ u32 mModeFlg;
     /* 0x361C */ u32 mMtrlSndId;
     /* 0x3620 */ u32 m3620;
     /* 0x3624 */ u32 m3624;
-    /* 0x3628 */ fpc_ProcID m3628;
+    /* 0x3628 */ fpc_ProcID mGameOverId;
     /* 0x362C */ fpc_ProcID mTactZevPartnerId;
     /* 0x3630 */ fpc_ProcID m3630;
     /* 0x3634 */ fpc_ProcID mWhirlId;
@@ -2294,7 +2325,7 @@ public:
     /* 0x36D0 */ cXyz m36D0;
     /* 0x36DC */ cXyz m36DC;
     /* 0x36E8 */ cXyz mHookshotRootPos;
-    /* 0x36F4 */ cXyz m36F4;
+    /* 0x36F4 */ cXyz mBoomerangCatchPos;
     /* 0x3700 */ cXyz m3700;
     /* 0x370C */ cXyz m370C;
     /* 0x3718 */ cXyz m3718;
@@ -2312,8 +2343,8 @@ public:
     /* 0x4284 */ dCcD_Cyl mAtCyl;
     /* 0x43B4 */ dCcD_Cyl mLightCyl;
     /* 0x44E4 */ dCcD_Cps mAtCps[3];
-    /* 0x488C */ dCcD_Cps mFanWindCps;
-    /* 0x49C4 */ dCcD_Sph mFanWindSph;
+    /* 0x488C */ dCcD_Cps mFanWindCps; // Used when swinging the Deku Leaf
+    /* 0x49C4 */ dCcD_Sph mFanWindSph; // Used when swinging the Deku Leaf and when creating a burst of air while gliding with it
     /* 0x4AF0 */ dCcD_Cps mFanLightCps;
     
     struct ProcInitTableEntry {
